@@ -1,0 +1,58 @@
+{% comment %}
+  INTERVALS.ICU: HALF VERTICAL (seven day rows)
+  Needs shared.html. Shows the calendar when `display` is "calendar" and the fitness screen when it is "fitness".
+{% endcomment %}
+{% if display_mode == "calendar" %}
+<div class="layout layout--row layout--stretch">
+  <div id="cal"></div>
+</div>
+
+{{ title_bar }}
+
+<script type="text/javascript">
+  renderCalendar({ mode: "rows", sky: true });
+</script>
+{% elsif display_mode == "fitness" %}
+{% comment %}
+  HALF VERTICAL: fitness / fatigue / form cards across the top, form chart filling the rest.
+  Uses data, chart function and numbers from the Shared tab.
+{% endcomment %}
+<!-- Highcharts (same CDN paths as the TRMNL framework chart docs) -->
+<script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>
+<script src="https://trmnl.com/js/highcharts/12.3.0/pattern-fill.js"></script>
+
+<div class="layout layout--col" style="gap: 10px; align-items: stretch; width: 100%;">
+
+  <div class="grid grid--cols-3" style="flex: none; width: 100%;">
+    <div class="item">
+      <div class="meta"></div>
+      <div class="content">
+        <span class="value value--tnums">{{ fitness_num }}</span>
+        <span class="label">Fitness</span>
+      </div>
+    </div>
+    <div class="item">
+      <div class="meta"></div>
+      <div class="content">
+        <span class="value value--tnums">{{ fatigue_num }}</span>
+        <span class="label">Fatigue</span>
+      </div>
+    </div>
+    <div class="item">
+      <div class="meta"></div>
+      <div class="content">
+        <span class="value value--tnums">{{ form_num }}</span>
+        <span class="label">Form</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="fitness-chart" style="flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden;"></div>
+</div>
+
+{{ title_bar }}
+
+<script type="text/javascript">
+  renderFormChart("fitness-chart", { fill: true, hideYAxis: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+</script>
+{% endif %}

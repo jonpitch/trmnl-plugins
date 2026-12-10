@@ -1,0 +1,37 @@
+---
+strategy: polling
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+framework_version: 3.4.7
+serverless_language: ''
+refresh_interval_floor: ''
+polling_url: "{% assign now_local = \"now\" | date: \"%s\" | plus: trmnl.user.utc_offset %}\r\n{% assign days_back = now_local | date: \"%u\" | minus: 1 | times: 86400 %}\r\n{% assign days_forward = now_local | date: \"%u\" | plus: 1 | times: 86400 %}\r\n{% assign week_start = now_local | minus: days_back | date: \"%Y-%m-%d\" %}\r\n{% assign week_end = now_local | plus: days_forward | date: \"%Y-%m-%d\" %}\r\nhttps://intervals.icu/api/v1/athlete/{{ intervals_athlete_id}}/eventsjson?newest={{ week_end }}&category=WORKOUT&fields=start_date_local%2Ctype%2Cname%2Cworkout_doc%2Cmoving_time\r\nhttps://intervals.icu/api/v1/athlete/{{ intervals_athlete_id }}/activities?oldest={{ week_start }}&fields=type%2Cname%2Celapsed_time%2Cstart_date_local%2Cskyline_chart_bytes\r\nhttps://intervals.icu/api/v1/athlete/{{ intervals_athlete_id}}/wellness?oldest={{ 'now' | date: \"%s\" | minus: 3628800 | l_date: '%Y-%m-%d' }}&newest={{ 'now' | l_date: '%Y-%m-%d' }}&fields=id%2Cctl%2Catl"
+polling_headers: 'Authorization: Basic {{ "API_KEY:" | append: intervals_api_key | base64_encode | url_encode }}'
+polling_body: ''
+id: 564426
+oauth_enabled: 'false'
+oauth_pkce_enabled: 'no'
+custom_fields:
+- keyname: intervals_athlete_id
+  field_type: string
+  name: Intervals.icu Athlete ID
+  description: Your Intervals.icu Athlete ID
+  placeholder: i1234567
+- keyname: intervals_api_key
+  field_type: string
+  name: Intervals.icu API Key
+  description: Your Intervals.icu API Key
+  placeholder: 123abc987xyz
+- keyname: display
+  field_type: select
+  name: Display
+  description: Which intervals.icu data to display
+  options:
+  - calendar
+  - fitness
+  default: calendar
+name: Intervals.icu
+description: ''
+refresh_interval: 360

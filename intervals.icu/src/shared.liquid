@@ -1,0 +1,558 @@
+{% comment %}
+  ---------------------------------------------------------------
+  INTERVALS.ICU: SHARED
+  Prepended to every variant. Reads the `display` plugin variable and loads the
+  code for that display only:
+    calendar  CSS and renderer (week of columns, week of rows, today/tomorrow list).
+              Each variant supplies its container and calls renderCalendar().
+    fitness   numbers and chart function for fitness / fatigue / form.
+  Also defines `title_bar`, which every variant prints.
+
+  Data
+    IDX_0.data  planned:   name, type, moving_time, workout_doc, start_date_local
+    IDX_1.data  completed: name, type, elapsed_time, start_date_local, skyline_chart_bytes
+    IDX_2       fitness: [{ id, atl, ctl }, ...] (the array itself, or an object with a `data` array)
+  ---------------------------------------------------------------
+{% endcomment %}
+{% assign display_mode = trmnl.plugin_settings.custom_fields_values.display | default: "calendar" %}
+{% comment %} Plugin logo for the title bar. Set to "" to reserve an empty space instead. {% endcomment %}
+{% assign logo_url = "https://intervals.icu/logo-120.png" %}
+
+{% comment %} Title bar shared by every variant. The week range is only shown for the calendar. {% endcomment %}
+{% capture title_bar %}<div class="title_bar">{% if logo_url != "" %}<img class="image" src="{{ logo_url }}" />{% else %}<span class="cal-logo"></span>{% endif %}<span class="title">{{ trmnl.plugin_settings.instance_name }}</span>{% if display_mode == "calendar" %}<span class="instance" id="cal-range"></span>{% endif %}</div>{% endcapture %}
+
+{% if display_mode == "calendar" %}
+<style>
+  /* monospace throughout */
+  .layout, .title_bar, .title_bar * { font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important; }
+
+  /* calendar container: the variant picks the mode class (cal--cols, cal--rows, cal--list) */
+  #cal { flex: 1 1 0; min-width: 0; min-height: 0; align-self: stretch; display: grid; }
+  .cal--cols { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 0 6px; --sky-h: 28px; }
+  .cal--rows { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(7, minmax(0, 1fr)); --sky-h: 16px; }
+  .cal--list { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+
+  /* ---- columns (full, half horizontal) ---- */
+  .cal-col  { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+  .cal-col + .cal-col { border-left: 1px dotted currentColor; padding-left: 5px; }
+  .cal-head { font-size: 12px; line-height: 1.2; padding-bottom: 3px; border-bottom: 1px solid currentColor; white-space: nowrap; }
+  .cal-head--today { font-weight: 800; border-bottom: 4px solid currentColor; }
+
+  /* ---- rows (half vertical) and today/tomorrow rows (quadrant) ---- */
+  .cal-row { min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 6px; overflow: hidden; padding: 3px 0; }
+  .cal-row + .cal-row { border-top: 1px dotted currentColor; }
+  .cal-rowhead { flex: none; width: 50px; font-size: 12px; line-height: 1.25; padding-right: 5px; border-right: 1px solid currentColor; white-space: nowrap; }
+  .cal-rowhead--today { font-weight: 800; border-right-width: 4px; }
+  .cal-rowhead small { display: block; font-size: 10px; font-weight: 400; }
+  .cal-rowbody { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 8px; align-items: flex-start; overflow: hidden; }
+  .cal--rows .cal-act { flex: 1 0 88px; max-width: 140px; }
+
+  .cal--list .cal-rowhead { width: 72px; }
+  .cal--list .cal-rowbody { flex-direction: column; gap: 3px; align-items: stretch; }
+  .cal-item  { flex: none; display: flex; flex-direction: row; align-items: center; gap: 5px; min-width: 0; }
+  .cal-item .cal-name { font-size: 12px; }
+  .cal-empty { font-size: 11px; opacity: 0.6; }
+
+  /* ---- activity card ---- */
+  .cal-act   { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .cal-line  { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
+  .cal-name  { font-size: 11px; font-weight: 600; line-height: 1.2; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-dur   { font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cal-more  { flex: none; font-size: 10px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
+
+  /* skyline (SVG drawn by the script) */
+  .sky       { height: var(--sky-h, 28px); margin-top: 2px; }
+  .sky svg   { display: block; width: 100%; height: 100%; }
+
+  .cal-logo  { display: inline-block; flex: none; width: 28px; height: 28px; }
+
+  /* icons (inline SVG data URIs, black strokes) */
+  .ci { display: inline-block; flex: none; width: 14px; height: 14px; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .ci-status { width: 12px; height: 12px; }
+  .ci-bike     { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='18.5' cy='17.5' r='3.5'/%3E%3Ccircle cx='5.5' cy='17.5' r='3.5'/%3E%3Ccircle cx='15' cy='5' r='1'/%3E%3Cpath d='M12 17.5V14l-3-3 4-3 2 3h2'/%3E%3C/svg%3E"); }
+  .ci-run      { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z'/%3E%3C/svg%3E"); }
+  .ci-swim     { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/%3E%3Cpath d='M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/%3E%3Cpath d='M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1'/%3E%3C/svg%3E"); }
+  .ci-strength { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11'/%3E%3C/svg%3E"); }
+  .ci-pulse    { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 9L9 3l-3 9H2'/%3E%3C/svg%3E"); }
+  .ci-done     { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E"); }
+  .ci-todo     { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E"); }
+  /* Dark mode: icons are black artwork, so flip them to white */
+  .screen--dark-mode .ci { filter: invert(1); }
+</style>
+
+<script type="text/javascript">
+  var CAL = {
+    planned: {{ IDX_0.data | json }},
+    completed: {{ IDX_1.data | json }},
+    nowSec: {{ trmnl.system.timestamp_utc | default: 0 }},
+    offsetSec: {{ trmnl.user.utc_offset | default: 0 }},
+    weekStart: 1                                   // 0 = Sunday, 1 = Monday
+  };
+  if (!Array.isArray(CAL.planned)) CAL.planned = [];
+  if (!Array.isArray(CAL.completed)) CAL.completed = [];
+  if (!CAL.nowSec) CAL.nowSec = Math.floor(Date.now() / 1000);
+
+  // effort shades (fill opacity), easy ... hard
+  var OPACITY = [0.2, 0.4, 0.6, 0.8, 1];
+
+  // ---------------------------------------------------------------
+  // Completed activities: skyline_chart_bytes is a base64 protobuf message
+  //   field 2 = bar widths (packed), 3 = intensities (packed),
+  //   field 4 = zones (packed), field 5 = activity type
+  // ---------------------------------------------------------------
+  function readVarint(buf, pos) {
+    var result = 0, mul = 1, b;
+    do {
+      b = buf[pos++];
+      result += (b & 0x7f) * mul;   // multiply, not shift, so large values stay correct
+      mul *= 128;
+    } while (b & 0x80);
+    return [result, pos];
+  }
+
+  function decodeSkyline(b64) {
+    try {
+      var clean = String(b64).replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
+      while (clean.length % 4) clean += "=";
+      var bin = atob(clean), buf = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+
+      var out = { width: [], intensity: [], zone: [], type: 0 };
+      var lists = { 2: out.width, 3: out.intensity, 4: out.zone };
+      var pos = 0;
+      while (pos < buf.length) {
+        var tag = readVarint(buf, pos); pos = tag[1];
+        var field = Math.floor(tag[0] / 8), wire = tag[0] % 8;
+        if (wire === 0) {                       // single varint
+          var v = readVarint(buf, pos); pos = v[1];
+          if (lists[field]) lists[field].push(v[0]);
+          else if (field === 5) out.type = v[0];
+        } else if (wire === 2) {                // length-delimited: packed repeated ints
+          var len = readVarint(buf, pos); pos = len[1];
+          var end = pos + len[0];
+          while (pos < end) {
+            var x = readVarint(buf, pos); pos = x[1];
+            if (lists[field]) lists[field].push(x[0]);
+          }
+          pos = end;
+        } else if (wire === 1) { pos += 8; }
+        else if (wire === 5) { pos += 4; }
+        else { break; }
+      }
+      return out;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // intensity is treated as a percentage; 120 is the floor for the chart's top, as for planned workouts
+  function completedSvg(b64) {
+    var sk = decodeSkyline(b64);
+    if (!sk) return "";
+    var n = Math.min(sk.width.length, sk.intensity.length);
+    var peak = 120, total = 0, k;
+    for (k = 0; k < n; k++) { peak = Math.max(peak, sk.intensity[k]); total += sk.width[k]; }
+    if (!n || !total) return "";
+    var bars = [];
+    for (k = 0; k < n; k++) {
+      if (!sk.width[k]) continue;
+      var h = sk.intensity[k] / peak;
+      // prefer the recorded zone (Z1 easy .. Z5+ hard); fall back to the intensity
+      var lvl = sk.zone[k] > 0 ? Math.min(4, sk.zone[k] - 1) : levelOf([sk.intensity[k], sk.intensity[k], "%ftp"], peak);
+      bars.push({ w: sk.width[k] / total * 100, a: h, b: h, lvl: lvl });
+    }
+    return barsSvg(bars);
+  }
+
+  // ---------------------------------------------------------------
+  // Planned workouts: draw workout_doc steps as a skyline.
+  //   block width  = step duration
+  //   block height = step intensity
+  //   block shade  = effort level (light gray = easy, black = hard)
+  // ---------------------------------------------------------------
+  // expand repeat blocks ({ reps, steps: [...] }) into a flat list
+  function flatten(steps, out) {
+    (steps || []).forEach(function (s) {
+      if (s && s.steps && s.steps.length) {
+        var reps = +s.reps || 1;
+        for (var r = 0; r < reps; r++) flatten(s.steps, out);
+      } else if (s) {
+        out.push(s);
+      }
+    });
+  }
+
+  // [start, end, units] for a step, or null when it has no target.
+  // Watts and bpm are converted to % of the workout's ftp / lthr when the doc has them.
+  function intensity(s, doc) {
+    var t = s.power || s.hr || s.pace;
+    if (!t) return null;
+    var a = t.start != null ? t.start : t.value;
+    var b = t.end != null ? t.end : t.value;
+    if (a == null && b == null) return null;
+    if (a == null) a = b;
+    if (b == null) b = a;
+    a = +a; b = +b;
+    var u = String(t.units || "").toLowerCase();
+    if ((u === "w" || u === "watts") && +doc.ftp > 0) { a = a / doc.ftp * 100; b = b / doc.ftp * 100; u = "%ftp"; }
+    else if (u === "bpm" && +doc.lthr > 0) { a = a / doc.lthr * 100; b = b / doc.lthr * 100; u = "%lthr"; }
+    return [a, b, u];
+  }
+
+  // 0 (easy) .. 4 (hard). Cut-offs are approximate zone boundaries.
+  function levelOf(r, top) {
+    var v = (r[0] + r[1]) / 2, u = r[2], cuts;
+    if (u.indexOf("zone") > -1) return Math.max(0, Math.min(4, Math.round(v) - 1));   // Z1 .. Z5+
+    if (u.indexOf("%") > -1) {
+      cuts = /hr/.test(u) ? [85, 90, 95, 100] : [55, 75, 90, 105];
+    } else {
+      v = v / top * 100;               // unknown units: relative to the hardest step
+      cuts = [50, 70, 85, 95];
+    }
+    var lvl = 0;
+    for (var i = 0; i < cuts.length; i++) if (v > cuts[i]) lvl = i + 1;
+    return lvl;
+  }
+
+  // bars: [{ w: width as % of the total, a: start height 0..1, b: end height 0..1, lvl: shade 0..4 }]
+  function barsSvg(bars) {
+    var W = 100, H = 30, x = 0, out = "";
+    var f = function (n) { return n.toFixed(2); };
+    bars.forEach(function (g) {
+      var ya = H - Math.max(g.a, 0.12) * H;
+      var yb = H - Math.max(g.b, 0.12) * H;
+      out += '<polygon vector-effect="non-scaling-stroke" fill-opacity="' + OPACITY[g.lvl] + '" points="' +
+             f(x) + ',' + H + ' ' + f(x) + ',' + f(ya) + ' ' + f(x + g.w) + ',' + f(yb) + ' ' + f(x + g.w) + ',' + H + '"/>';
+      x += g.w;
+    });
+    // thin outline keeps the lightest shades visible
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" fill="currentColor" stroke="currentColor" stroke-width="1">' + out + '</svg>';
+  }
+
+  function skylineSvg(doc) {
+    if (typeof doc === "string") { try { doc = JSON.parse(doc); } catch (e) { return ""; } }
+    doc = doc || {};
+    var steps = [];
+    flatten(doc.steps, steps);
+    if (!steps.length) return "";
+
+    var total = 0, top = 0, pct = false, zone = false;
+    var segs = steps.map(function (s) {
+      var dur = +s.duration || 60;
+      var r = intensity(s, doc);
+      total += dur;
+      if (r) {
+        top = Math.max(top, r[0], r[1]);
+        if (r[2].indexOf("%") > -1) pct = true;
+        if (r[2].indexOf("zone") > -1) zone = true;
+      }
+      return { dur: dur, r: r };
+    });
+    if (pct) top = Math.max(top, 120);   // %-based targets share a fixed scale
+    if (zone) top = Math.max(top, 7);    // zone targets run Z1 .. Z7
+    if (!top) top = 1;
+
+    var bars = segs.map(function (g) {
+      return {
+        w: g.dur / total * 100,
+        a: g.r ? g.r[0] / top : 0.4,         // steps with no target get a mid-height block
+        b: g.r ? g.r[1] / top : 0.4,
+        lvl: g.r ? levelOf(g.r, top) : 1
+      };
+    });
+    return barsSvg(bars);
+  }
+
+
+  // ---------------------------------------------------------------
+  // Calendar data
+  // ---------------------------------------------------------------
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var DAY_MS = 86400000;
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function ymd(d) { return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
+
+  // today's date in the user's time zone, as UTC midnight (so UTC getters give local values)
+  function todayMs() {
+    var l = new Date((CAL.nowSec + CAL.offsetSec) * 1000);
+    return Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate());
+  }
+
+  // completed activities first, then planned; both only when they start on this date
+  function itemsFor(key) {
+    var out = [];
+    var on = function (a) { return String(a.start_date_local || "").slice(0, 10) === key; };
+    CAL.completed.forEach(function (a) {
+      if (on(a)) out.push({ done: true, name: a.name, type: a.type, secs: a.elapsed_time, bytes: a.skyline_chart_bytes });
+    });
+    CAL.planned.forEach(function (a) {
+      if (on(a)) out.push({ done: false, name: a.name, type: a.type, secs: a.moving_time, doc: a.workout_doc });
+    });
+    return out;
+  }
+
+  function dayAt(ms) {
+    var d = new Date(ms);
+    return { ms: ms, label: DOW[d.getUTCDay()] + " " + d.getUTCDate(), today: ms === todayMs(), items: itemsFor(ymd(d)) };
+  }
+
+  function weekDays() {
+    var t = todayMs();
+    var back = (new Date(t).getUTCDay() - CAL.weekStart + 7) % 7;
+    var start = t - back * DAY_MS, days = [];
+    for (var i = 0; i < 7; i++) days.push(dayAt(start + i * DAY_MS));
+    return days;
+  }
+
+  // ---------------------------------------------------------------
+  // Rendering helpers
+  // ---------------------------------------------------------------
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function iconFor(t) {
+    t = String(t || "");
+    if (/Ride|Bike|Cycl/.test(t)) return "ci-bike";
+    if (/Run/.test(t) || t === "Walk" || t === "Hike") return "ci-run";
+    if (/Swim/.test(t)) return "ci-swim";
+    if (/Weight|Strength/.test(t) || t === "Workout" || t === "Crossfit") return "ci-strength";
+    return "ci-pulse";
+  }
+
+  function fmtDur(secs) {
+    secs = +secs || 0;
+    var h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60);
+    return h > 0 ? h + "h" + (m > 0 ? " " + m + "m" : "") : m + "m";
+  }
+
+  // line 1: icon + name, line 2: status + duration, then the skyline when there is one
+  function card(it, withSky) {
+    var c = el("div", "cal-act");
+    var l1 = el("div", "cal-line");
+    l1.appendChild(el("span", "ci " + iconFor(it.type)));
+    l1.appendChild(el("span", "cal-name", it.name || ""));
+    c.appendChild(l1);
+    var l2 = el("div", "cal-line");
+    l2.appendChild(el("span", "ci ci-status " + (it.done ? "ci-done" : "ci-todo")));
+    l2.appendChild(el("span", "cal-dur", fmtDur(it.secs)));
+    c.appendChild(l2);
+    if (withSky) {
+      var svg = it.done ? (it.bytes ? completedSvg(it.bytes) : "") : (it.doc ? skylineSvg(it.doc) : "");
+      if (svg) { var s = el("div", "sky"); s.innerHTML = svg; c.appendChild(s); }
+    }
+    return c;
+  }
+
+  // Hide trailing items until the container stops overflowing, then say how many are hidden.
+  // axis "y" for vertical stacks, "x" for horizontal strips. Always keeps at least one item.
+  function fit(box, itemSel, axis) {
+    var items = Array.prototype.slice.call(box.querySelectorAll(itemSel));
+    var over = function () {
+      return axis === "x" ? box.scrollWidth > box.clientWidth + 1 : box.scrollHeight > box.clientHeight + 1;
+    };
+    if (!items.length || !over()) return;
+    var more = el("div", "cal-more");
+    box.appendChild(more);
+    var hidden = 0;
+    while (items.length - hidden > 1) {
+      hidden++;
+      items[items.length - hidden].style.display = "none";
+      more.textContent = "+" + hidden + " more";
+      if (!over()) break;
+    }
+  }
+
+  function weekRange(days) {
+    var a = new Date(days[0].ms), b = new Date(days[6].ms);
+    return MON[a.getUTCMonth()] + " " + a.getUTCDate() + " - " + MON[b.getUTCMonth()] + " " + b.getUTCDate();
+  }
+
+  // ---------------------------------------------------------------
+  // renderCalendar({ mode: "cols" | "rows" | "list", sky: true | false })
+  //   cols  seven day columns            (full, half horizontal)
+  //   rows  seven day rows               (half vertical)
+  //   list  today and tomorrow, as lists (quadrant)
+  // ---------------------------------------------------------------
+  function renderCalendar(o) {
+    var root = document.getElementById("cal");
+    if (!root) return;
+    root.className = "cal--" + o.mode;
+    root.innerHTML = "";
+    var week = weekDays();
+    var range = document.getElementById("cal-range");
+    if (range) range.textContent = weekRange(week);
+
+    if (o.mode === "list") {
+      var t = todayMs();
+      [{ title: "Today", d: dayAt(t) }, { title: "Tomorrow", d: dayAt(t + DAY_MS) }].forEach(function (r) {
+        var row = el("div", "cal-row");
+        var head = el("div", "cal-rowhead" + (r.d.today ? " cal-rowhead--today" : ""), r.title);
+        head.appendChild(el("small", "", r.d.label));
+        var body = el("div", "cal-rowbody");
+        r.d.items.forEach(function (it) {
+          var line = el("div", "cal-item");
+          line.appendChild(el("span", "ci " + iconFor(it.type)));
+          line.appendChild(el("span", "cal-name", it.name || ""));
+          body.appendChild(line);
+        });
+        if (!r.d.items.length) body.appendChild(el("div", "cal-empty", "No activities"));
+        row.appendChild(head);
+        row.appendChild(body);
+        root.appendChild(row);
+        fit(body, ".cal-item", "y");
+      });
+      return;
+    }
+
+    var withSky = o.sky !== false;
+    week.forEach(function (d) {
+      if (o.mode === "rows") {
+        var row = el("div", "cal-row");
+        row.appendChild(el("div", "cal-rowhead" + (d.today ? " cal-rowhead--today" : ""), d.label));
+        var body = el("div", "cal-rowbody");
+        d.items.forEach(function (it) { body.appendChild(card(it, withSky)); });
+        row.appendChild(body);
+        root.appendChild(row);
+        fit(body, ".cal-act", "x");
+      } else {
+        var col = el("div", "cal-col");
+        col.appendChild(el("div", "cal-head" + (d.today ? " cal-head--today" : ""), d.label));
+        d.items.forEach(function (it) { col.appendChild(card(it, withSky)); });
+        root.appendChild(col);
+        fit(col, ".cal-act", "y");
+      }
+    });
+  }
+</script>
+{% elsif display_mode == "fitness" %}
+{% comment %} IDX_2 may be the array itself or an object holding it in `data`; layouts read `data`. {% endcomment %}
+{% assign data = IDX_2.data | default: IDX_2 %}
+{% assign latest = data | last %}
+{% comment %}
+  Displayed numbers are truncated (floor; these values are never negative), not rounded.
+  Form is the difference of the two displayed numbers, so the three always add up.
+{% endcomment %}
+{% assign fitness_num = latest.ctl | floor %}
+{% assign fatigue_num = latest.atl | floor %}
+{% assign form_num = fitness_num | minus: fatigue_num %}
+
+<script type="text/javascript">
+  // `data` is the array returned by the intervals.icu endpoint (oldest first):
+  //   [{ id: "2026-11-25", ctl: 62.89, atl: 57.09 }, ...]   ctl = fitness, atl = fatigue, form = ctl - atl
+  var raw = {{ data | json }};
+  if (!Array.isArray(raw)) raw = [];
+  raw = raw.slice(-42); // last 42 days
+
+  function toUtc(id) {
+    var p = String(id).split("-");
+    return Date.UTC(+p[0], +p[1] - 1, +p[2]);
+  }
+  function round1(n) { return Math.round(n * 10) / 10; }
+
+  var form = raw.map(function (d) { return [toUtc(d.id), round1(d.ctl - d.atl)]; });
+
+  var minForm = 0, maxForm = 0;
+  form.forEach(function (p) { minForm = Math.min(minForm, p[1]); maxForm = Math.max(maxForm, p[1]); });
+  var yMin = Math.min(-35, Math.floor((minForm - 3) / 5) * 5);
+  var yMax = Math.max(25, Math.ceil((maxForm + 3) / 5) * 5);
+
+  function whenReady(cb) {
+    var tries = 0;
+    (function attempt() {
+      if (window.TRMNLCharts && window.Highcharts) return cb();
+      if (++tries > 200) return;
+      setTimeout(attempt, 50);
+    })();
+  }
+
+  // ---------------------------------------------------------------
+  // renderFormChart(elementId, options)
+  //   fill       true = size the chart to its container's height (container needs a definite
+  //              height, e.g. flex: 1 1 0; min-height: 0; overflow: hidden)
+  //   height     fixed height in design px when fill is false (default 240)
+  //   lineWidth  form line width (default 4)
+  //   yTick      y-axis tick interval (default 10)
+  //   xTick      approx. pixels between x-axis labels (default 120)
+  //   xLabelY    vertical offset of x-axis labels (default 25)
+  //   spacing    [top, right, bottom, left] chart padding (default [10, 10, 5, 10])
+  //   reserve    px reserved for the x-axis labels when working out band label fit (default 40)
+  //   hideYAxis  true = no y-axis numbers (zone bands and gridlines stay), for more chart room
+  // Zone names are only drawn when their band is tall enough to hold the text.
+  // ---------------------------------------------------------------
+  function renderFormChart(el, o) {
+    o = o || {};
+    whenReady(function () {
+      // Rebuilds on device, scale, mode, dark mode and theme changes
+      TRMNLCharts.watch(el, function () {
+        var px = function (v) { return TRMNLPaint.px(v, { el: el }); };
+        var zoneText = TRMNLCharts.textStyle("chart-label", { el: el }); // text color follows light/dark
+
+        var node = document.getElementById(el);
+        var dark = !!(node && node.closest(".screen--dark-mode, .screen--theme-dark"));
+
+        var height = (o.fill && node && node.clientHeight > 60) ? node.clientHeight : px(o.height || 240);
+        var pxPerUnit = Math.max(1, height - px(o.reserve || 40)) / (yMax - yMin);
+
+        // Zone shades (gray-10 darkest ... gray-75 lightest; null = plain canvas)
+        var shade = dark
+          ? { highRisk: "gray-40", optimal: "gray-30", grey: "gray-20", fresh: null, transition: "gray-10" }
+          : { highRisk: "gray-60", optimal: "gray-40", grey: "gray-60", fresh: null, transition: "white" };
+
+        function zone(from, to, text, token) {
+          var band = {
+            from: from, to: to, zIndex: 0,
+            color: token ? TRMNLCharts.paint(token, { el: el }) : "transparent"
+          };
+          if ((to - from) * pxPerUnit >= px(20)) {
+            band.label = { text: text, align: "left", verticalAlign: "middle", x: px(6), style: zoneText };
+          }
+          return band;
+        }
+
+        var sp = o.spacing || [10, 10, 5, 10];
+
+        return Highcharts.chart(el, TRMNLCharts.merge(TRMNLCharts.options({ el: el }), {
+          chart: { type: "spline", height: height, spacing: px(sp) },
+          legend: { enabled: false },
+          plotOptions: {
+            series: { animation: false, marker: { enabled: false }, enableMouseTracking: false }
+          },
+          series: [
+            { name: "Form", data: form, lineWidth: px(o.lineWidth || 4),
+              color: TRMNLCharts.series(0, 1, { el: el }), zIndex: 3 }
+          ],
+          yAxis: {
+            title: { text: null },
+            labels: { enabled: !o.hideYAxis },
+            min: yMin, max: yMax,
+            tickInterval: o.yTick || 10, startOnTick: false, endOnTick: false,
+            gridLineDashStyle: "shortdot",
+            plotBands: [
+              zone(yMin, -30, "High Risk", shade.highRisk),
+              zone(-30, -10, "Optimal", shade.optimal),
+              zone(-10, 5, "Grey Zone", shade.grey),
+              zone(5, 20, "Fresh", shade.fresh),
+              zone(20, yMax, "Transition", shade.transition)
+            ]
+          },
+          xAxis: {
+            type: "datetime",
+            lineWidth: 0,
+            gridLineDashStyle: "dot",
+            tickWidth: 1,
+            tickLength: 0,
+            tickPixelInterval: px(o.xTick || 120),
+            labels: { padding: px(5), y: px(o.xLabelY || 25) }
+          }
+        }));
+      });
+    });
+  }
+</script>
+{% endif %}
