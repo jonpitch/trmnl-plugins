@@ -1,0 +1,419 @@
+{% comment %}
+  ---------------------------------------------------------------
+  GARMIN METRIC: SHARED (generic)
+  Settings (custom field keywords are assumed, rename to match yours):
+    metric     sleep | hrv | stress | body_battery  ("body battery" also accepted)
+    timeframe  "7 days" | "4 weeks"
+
+  Outputs consumed by the full layout:
+    api_failed, api_error_html  error state and its centered message (every variant checks this first)
+    title_bar                 title bar markup for the compact variants
+    quadrant_view             hero | stats | stages | graph
+    has_data                  true when the selected metric has data
+    hero_value, hero_label    big number + caption
+    fact_icons/values/labels  arrays for the left-column fact rows
+    fact_wide                 true = first fact spans both columns (sleep time range)
+    stage_title               heading above the 2x2 cards
+    stage_values/labels/shades  arrays (4) for the 2x2 cards
+    history_label             heading above the chart
+  JS: renderHistoryChart, initStageShades
+  ---------------------------------------------------------------
+{% endcomment %}
+
+{% comment %} ---- error state: the serverless code returns `api_error` when a request fails ---- {% endcomment %}
+{% assign api_failed = false %}
+{% if api_error %}{% assign api_failed = true %}{% endif %}
+{% capture api_error_html %}<div class="layout" style="display: flex; align-items: center; justify-content: center; text-align: center;"><span class="value">an API request failed</span></div>{% endcapture %}
+
+{% comment %} ---- quadrant: which part to show (hero | stats | stages | graph). Setting key is assumed. ---- {% endcomment %}
+{% assign quadrant_view = trmnl.plugin_settings.custom_fields_values.quadrant_view | default: "hero" %}
+
+{% comment %} ---- title bar shared by the compact variants ---- {% endcomment %}
+{% capture title_bar %}<div class="title_bar"><img class="image" src="https://static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/mdpi/gc-app-tile_@120.png" /><span class="title">{{ trmnl.plugin_settings.instance_name }}</span></div>{% endcapture %}
+
+{% unless api_failed %}
+{% comment %} ---- settings ---- {% endcomment %}
+{% assign metric = trmnl.plugin_settings.custom_fields_values.metric | default: "sleep" | downcase | replace: " ", "_" %}
+{% assign tf = trmnl.plugin_settings.custom_fields_values.timeframe | default: "7 days" | downcase %}
+{% if tf contains "week" %}{% assign days = 28 %}{% else %}{% assign days = 7 %}{% endif %}
+
+{% comment %} ---- latest ("yesterday") record of each data set ---- {% endcomment %}
+{% assign sleep_last = sleep | last %}
+{% assign hrv_last = hrv | last %}
+{% assign sum_last = summaries | last %}
+
+{% comment %}
+  ---- FIELD MAP: the only place that knows where values live in `summaries`.
+  Adjust these paths if the real payload differs. Missing values render as "--". ----
+{% endcomment %}
+{% assign stress_d = sum_last.stress %}
+{% assign bb_d = sum_last.bodyBattery %}
+{% assign resp_d = sum_last.respiration %}
+{% assign rhr = sum_last.restingHeartRate.restingValue %}
+{% assign resp_avg = resp_d.avgValue | default: resp_d.averageValue %}
+{% assign stress_avg = stress_d.avgLevel %}
+{% assign stress_max = stress_d.maxLevel %}
+{% assign bb_max = bb_d.maxValue %}
+{% assign bb_min = bb_d.minValue %}
+{% assign bb_charged = bb_d.chargedValue %}
+{% assign bb_drained = bb_d.drainedValue %}
+{% assign hrv_night = hrv_last.lastNightAvg %}
+{% assign hrv_low = hrv_last.baseline.balancedLow %}
+{% assign hrv_up = hrv_last.baseline.balancedUpper %}
+{% assign hrv_week = hrv_last.weeklyAvg %}
+{% assign hrv_peak = hrv_last.lastNight5MinHigh %}
+{% assign sleep_score = sleep_last.sleepScores.overall.value %}
+{% assign sleep_hr = sleep_last.avgHeartRate %}
+
+{% comment %} ---- normalise numbers: round when present, "--" when missing ---- {% endcomment %}
+{% if rhr != nil %}{% assign rhr = rhr | round %}{% else %}{% assign rhr = "--" %}{% endif %}
+{% if resp_avg != nil %}{% assign resp_avg = resp_avg | round %}{% else %}{% assign resp_avg = "--" %}{% endif %}
+{% if stress_avg != nil %}{% assign stress_avg = stress_avg | round %}{% else %}{% assign stress_avg = "--" %}{% endif %}
+{% if stress_max != nil %}{% assign stress_max = stress_max | round %}{% else %}{% assign stress_max = "--" %}{% endif %}
+{% if bb_max != nil %}{% assign bb_max = bb_max | round %}{% else %}{% assign bb_max = "--" %}{% endif %}
+{% if bb_min != nil %}{% assign bb_min = bb_min | round %}{% else %}{% assign bb_min = "--" %}{% endif %}
+{% if bb_charged != nil %}{% assign bb_charged = bb_charged | round %}{% else %}{% assign bb_charged = "--" %}{% endif %}
+{% if bb_drained != nil %}{% assign bb_drained = bb_drained | round %}{% else %}{% assign bb_drained = "--" %}{% endif %}
+{% if hrv_night != nil %}{% assign hrv_night = hrv_night | round %}{% else %}{% assign hrv_night = "--" %}{% endif %}
+{% if hrv_low != nil %}{% assign hrv_low = hrv_low | round %}{% else %}{% assign hrv_low = "--" %}{% endif %}
+{% if hrv_up != nil %}{% assign hrv_up = hrv_up | round %}{% else %}{% assign hrv_up = "--" %}{% endif %}
+{% if hrv_week != nil %}{% assign hrv_week = hrv_week | round %}{% else %}{% assign hrv_week = "--" %}{% endif %}
+{% if hrv_peak != nil %}{% assign hrv_peak = hrv_peak | round %}{% else %}{% assign hrv_peak = "--" %}{% endif %}
+{% if sleep_score != nil %}{% else %}{% assign sleep_score = "--" %}{% endif %}
+{% if sleep_hr != nil %}{% assign sleep_hr = sleep_hr | round %}{% else %}{% assign sleep_hr = "--" %}{% endif %}
+
+{% comment %} ---- sleep-only values ---- {% endcomment %}
+{% assign total_h = sleep_last.sleepTimeSeconds | divided_by: 3600 %}
+{% assign total_m = sleep_last.sleepTimeSeconds | modulo: 3600 | divided_by: 60 %}
+{% assign need_h = sleep_last.sleepNeed.actual | divided_by: 60 %}
+{% assign need_m = sleep_last.sleepNeed.actual | modulo: 60 %}
+{% comment %} *Local timestamps are ms shifted to local wall time, so format as-is {% endcomment %}
+{% assign start_s = sleep_last.sleepStartTimestampLocal | divided_by: 1000 %}
+{% assign end_s = sleep_last.sleepEndTimestampLocal | divided_by: 1000 %}
+{% assign sl_spo2 = "--" %}
+{% if sleep_last.averageSpO2Value %}{% assign sl_spo2 = sleep_last.averageSpO2Value | round %}{% endif %}
+{% assign sl_resp = "--" %}
+{% if sleep_last.averageRespirationValue %}{% assign sl_resp = sleep_last.averageRespirationValue | round %}{% endif %}
+{% assign rem = sleep_last.remSleepSeconds | default: 0 %}
+{% assign deep = sleep_last.deepSleepSeconds | default: 0 %}
+{% assign awake = sleep_last.awakeSleepSeconds | default: 0 %}
+{% assign light = sleep_last.lightSleepSeconds | default: 0 %}
+
+{% comment %} ---- stress-only values (ms -> s) ---- {% endcomment %}
+{% assign st_rest = stress_d.restDurationInMillis | default: 0 | divided_by: 1000 %}
+{% assign st_low = stress_d.lowStressDurationInMillis | default: 0 | divided_by: 1000 %}
+{% assign st_med = stress_d.mediumStressDurationInMillis | default: 0 | divided_by: 1000 %}
+{% assign st_high = stress_d.highStressDurationInMillis | default: 0 | divided_by: 1000 %}
+
+{% comment %} ---------------------------------------------------------------
+  Per-metric configuration. Lists are "|" separated and split into arrays.
+  stage_mode: "duration" = stage_secs are formatted as h/m plus % of total
+              "text"     = stage_values are used as given
+--------------------------------------------------------------- {% endcomment %}
+{% assign stage_mode = "text" %}
+{% assign fact_wide = false %}
+{% assign stage_secs = "" %}
+
+{% case metric %}
+
+  {% when "hrv" %}
+    {% assign has_data = hrv_last %}
+    {% assign chart_src = hrv %}
+    {% assign hero_value = hrv_night %}
+    {% assign hero_label = hrv_last.calendarDate | date: "%b %-d" | append: " Overnight HRV (ms)" %}
+    {% assign series_name = "Overnight HRV" %}
+    {% assign short_name = "HRV vs balanced range" %}
+    {% capture fact_icons %}gi-heart|gi-wind|gi-pulse|gi-bolt|gi-moon|gi-clock{% endcapture %}
+    {% capture fact_values %}{{ rhr }} bpm|{{ resp_avg }} brpm|{{ stress_avg }}|{{ bb_max }}|{{ sleep_score }}|{{ sleep_hr }} bpm{% endcapture %}
+    {% capture fact_labels %}Resting heart rate|Avg respiration|Avg stress|Body battery high|Sleep score|Sleep heart rate{% endcapture %}
+    {% assign stage_title = "HRV Status" %}
+    {% capture stage_values %}{{ hrv_low }} ms|{{ hrv_up }} ms|{{ hrv_week }} ms|{{ hrv_peak }} ms{% endcapture %}
+    {% capture stage_labels %}Balanced low|Balanced high|Weekly avg|5-min high{% endcapture %}
+    {% assign stage_shades_raw = "gray-20|gray-40|gray-55|gray-70" %}
+
+  {% when "stress" %}
+    {% assign has_data = sum_last %}
+    {% assign chart_src = summaries %}
+    {% assign hero_value = stress_avg %}
+    {% assign hero_label = sum_last.calendarDate | date: "%b %-d" | append: " Avg Stress" %}
+    {% assign series_name = "Avg stress" %}
+    {% assign short_name = "Stress" %}
+    {% capture fact_icons %}gi-heart|gi-wind|gi-pulse|gi-pulse|gi-bolt|gi-moon{% endcapture %}
+    {% capture fact_values %}{{ rhr }} bpm|{{ resp_avg }} brpm|{{ stress_max }}|{{ hrv_night }} ms|{{ bb_max }}|{{ sleep_score }}{% endcapture %}
+    {% capture fact_labels %}Resting heart rate|Avg respiration|Max stress|Overnight HRV|Body battery high|Sleep score{% endcapture %}
+    {% assign stage_title = "Stress Duration" %}
+    {% assign stage_shades_raw = "gray-20|gray-40|gray-55|gray-70" %}
+    {% if stress_d.restDurationInMillis == nil and stress_d.lowStressDurationInMillis == nil and stress_d.mediumStressDurationInMillis == nil and stress_d.highStressDurationInMillis == nil %}
+      {% comment %} fields missing from the payload: show -- rather than misleading zeros {% endcomment %}
+      {% assign stage_values = "--|--|--|--" %}
+      {% assign stage_labels = "Rest|Low|Medium|High" %}
+    {% else %}
+      {% assign stage_mode = "duration" %}
+      {% capture stage_secs %}{{ st_rest }},{{ st_low }},{{ st_med }},{{ st_high }}{% endcapture %}
+      {% assign stage_names_raw = "Rest|Low|Medium|High" %}
+    {% endif %}
+
+  {% when "body_battery" %}
+    {% assign has_data = sum_last %}
+    {% assign chart_src = summaries %}
+    {% assign hero_value = bb_max %}
+    {% assign hero_label = sum_last.calendarDate | date: "%b %-d" | append: " Body Battery High" %}
+    {% assign series_name = "Body battery high" %}
+    {% assign short_name = "Body Battery low to high" %}
+    {% capture fact_icons %}gi-heart|gi-wind|gi-pulse|gi-moon|gi-clock|gi-bolt{% endcapture %}
+    {% capture fact_values %}{{ rhr }} bpm|{{ resp_avg }} brpm|{{ stress_avg }}|{{ sleep_score }}|{{ total_h }}h {{ total_m }}m|{{ hrv_night }} ms{% endcapture %}
+    {% capture fact_labels %}Resting heart rate|Avg respiration|Avg stress|Sleep score|Total sleep|Overnight HRV{% endcapture %}
+    {% assign stage_title = "Body Battery" %}
+    {% capture stage_values %}{{ bb_min }}|{{ bb_max }}|{% if bb_charged != "--" %}+{% endif %}{{ bb_charged }}|{% if bb_drained != "--" %}-{% endif %}{{ bb_drained }}{% endcapture %}
+    {% capture stage_labels %}Low|High|Charged|Drained{% endcapture %}
+    {% assign stage_shades_raw = "gray-20|gray-40|gray-55|gray-70" %}
+
+  {% else %}
+    {% comment %} sleep (default) {% endcomment %}
+    {% assign metric = "sleep" %}
+    {% assign has_data = sleep_last %}
+    {% assign chart_src = sleep %}
+    {% assign hero_value = sleep_score %}
+    {% assign hero_label = sleep_last.calendarDate | date: "%b %-d" | append: " Sleep Score" %}
+    {% assign series_name = "Sleep score" %}
+    {% assign short_name = "Sleep" %}
+    {% assign fact_wide = true %}
+    {% capture fact_icons %}gi-clock|gi-moon|gi-target|gi-heart|gi-pulse|gi-drop|gi-wind{% endcapture %}
+    {% capture fact_values %}{{ start_s | date: "%-I:%M %p" }} – {{ end_s | date: "%-I:%M %p" }}|{{ total_h }}h {{ total_m }}m|{{ need_h }}h {{ need_m }}m|{{ sleep_hr }} bpm|{{ sleep_last.avgSleepStress }}|{{ sl_spo2 }}%|{{ sl_resp }} brpm{% endcapture %}
+    {% capture fact_labels %}Asleep – awake|Total sleep|Sleep need|Avg heart rate|Avg stress|Avg SpO2|Avg respiration{% endcapture %}
+    {% assign stage_title = "Sleep Stages" %}
+    {% assign stage_mode = "duration" %}
+    {% capture stage_secs %}{{ rem }},{{ deep }},{{ awake }},{{ light }}{% endcapture %}
+    {% assign stage_names_raw = "REM|Deep|Awake|Light" %}
+    {% assign stage_shades_raw = "gray-40|gray-20|gray-70|gray-55" %}
+
+{% endcase %}
+
+{% assign fact_icons = fact_icons | split: "|" %}
+{% assign fact_values = fact_values | split: "|" %}
+{% assign fact_labels = fact_labels | split: "|" %}
+{% assign stage_shades = stage_shades_raw | split: "|" %}
+
+{% comment %} ---- duration stages: h/m text and share of the total ---- {% endcomment %}
+{% if stage_mode == "duration" %}
+  {% assign secs = stage_secs | split: "," %}
+  {% assign stage_names = stage_names_raw | split: "|" %}
+  {% assign stage_total = 0 %}
+  {% for s in secs %}{% assign stage_total = stage_total | plus: s | plus: 0 %}{% endfor %}
+  {% if stage_total == 0 %}{% assign stage_total = 1 %}{% endif %}
+  {% capture stage_values %}{% for s in secs %}{% assign sec = s | plus: 0 %}{% assign h = sec | divided_by: 3600 %}{% assign m = sec | modulo: 3600 | divided_by: 60 %}{% if h > 0 %}{{ h }}h {% endif %}{{ m }}m{% unless forloop.last %}|{% endunless %}{% endfor %}{% endcapture %}
+  {% capture stage_labels %}{% for s in secs %}{% assign sec = s | plus: 0 %}{{ stage_names[forloop.index0] }} · {{ sec | times: 100.0 | divided_by: stage_total | round }}%{% unless forloop.last %}|{% endunless %}{% endfor %}{% endcapture %}
+{% endif %}
+{% assign stage_values = stage_values | split: "|" %}
+{% assign stage_labels = stage_labels | split: "|" %}
+
+{% comment %} ---- chart heading ---- {% endcomment %}
+{% if days == 28 %}{% assign history_label = short_name | append: " · Last 4 Weeks" %}{% else %}{% assign history_label = short_name | append: " · Last 7 Days" %}{% endif %}
+
+<style>
+  /* ---- icon fact rows ---- */
+  .mx-fact      { display: flex; flex-direction: row; align-items: center; gap: 12px; min-width: 0; }
+  .mx-fact-text { display: flex; flex-direction: column; min-width: 0; }
+
+  /* ---- stage / detail cards ---- */
+  .stage-grid   { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+
+  /* ---- icons (inline SVG data URIs, black strokes) ---- */
+  .gi { display: inline-block; flex: none; width: 36px; height: 36px; background-repeat: no-repeat; background-position: center; background-size: contain; }
+  .gi-moon { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'/%3E%3C/svg%3E"); }
+  .gi-target { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3C/svg%3E"); }
+  .gi-clock { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+  .gi-heart { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z'/%3E%3C/svg%3E"); }
+  .gi-pulse { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12h-4l-3 9L9 3l-3 9H2'/%3E%3C/svg%3E"); }
+  .gi-drop { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2.7l5.7 5.6a8 8 0 1 1-11.4 0z'/%3E%3C/svg%3E"); }
+  .gi-wind { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.6 4.6A2 2 0 1 1 11 8H2M12.6 19.4A2 2 0 1 0 14 16H2M17.7 7.7A2.5 2.5 0 1 1 19.5 12H2'/%3E%3C/svg%3E"); }
+  .gi-bolt { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/%3E%3C/svg%3E"); }
+  /* Dark mode: icons are black artwork, so flip them to white */
+  .screen--dark-mode .gi { filter: invert(1); }
+</style>
+
+<!-- Highcharts (same CDN paths as the TRMNL framework chart docs) -->
+<script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>
+<script src="https://trmnl.com/js/highcharts/12.3.0/pattern-fill.js"></script>
+
+<script type="text/javascript">
+  // ---------------------------------------------------------------
+  // DATA: one point per day for the selected metric, last N days only
+  // ---------------------------------------------------------------
+  var metric = "{{ metric }}";
+  var days = {{ days }};
+  var seriesName = {{ series_name | json }};
+  var raw = {{ chart_src | json }};
+  if (!Array.isArray(raw)) raw = [];
+
+  function toUtc(id) {
+    var p = String(id).split("-");
+    return Date.UTC(+p[0], +p[1] - 1, +p[2]);
+  }
+
+  // where the charted value lives for each metric
+  var extractors = {
+    sleep: function (d) { return d && d.sleepScores && d.sleepScores.overall ? d.sleepScores.overall.value : null; },
+    hrv: function (d) { return d ? d.lastNightAvg : null; },
+    stress: function (d) { return d && d.stress ? d.stress.avgLevel : null; },
+    body_battery: function (d) { return d && d.bodyBattery ? d.bodyBattery.maxValue : null; }
+  };
+  var valueOf = extractors[metric] || extractors.sleep;
+
+  var rows = raw.slice()
+    .sort(function (a, b) { return toUtc(a.calendarDate) - toUtc(b.calendarDate); })
+    .slice(-days);
+
+  // scores   : main line [x, value] (sleep, hrv, stress)
+  // bandBase : [x, lower bound]  (hrv balancedLow, body battery low)
+  // bandSpan : [x, upper - lower] stacked on top of bandBase to draw the band / floating bar
+  var scores = [], bandBase = [], bandSpan = [];
+  rows.forEach(function (d) {
+    var x = toUtc(d.calendarDate);
+    if (metric === "body_battery") {
+      var bb = d.bodyBattery || {};
+      if (bb.minValue != null && bb.maxValue != null) {
+        bandBase.push([x, Math.round(bb.minValue)]);
+        bandSpan.push([x, Math.round(bb.maxValue) - Math.round(bb.minValue)]);
+      }
+      return;
+    }
+    var v = valueOf(d);
+    if (v != null) scores.push([x, Math.round(v)]);
+    if (metric === "hrv" && d.baseline && d.baseline.balancedLow != null && d.baseline.balancedUpper != null) {
+      bandBase.push([x, Math.round(d.baseline.balancedLow)]);
+      bandSpan.push([x, Math.round(d.baseline.balancedUpper) - Math.round(d.baseline.balancedLow)]);
+    }
+  });
+
+  // y-axis: 0-100 scales are fixed. HRV (ms) is ranged to fit the values and the band.
+  var yConfig = { min: 0, max: 100, tickInterval: 25 };
+  if (metric === "hrv") {
+    var all = scores.map(function (p) { return p[1]; });
+    bandBase.forEach(function (p, i) { all.push(p[1], p[1] + bandSpan[i][1]); });
+    yConfig = { min: null, max: null, tickInterval: null };
+    if (all.length) {
+      yConfig.min = Math.max(0, Math.floor((Math.min.apply(null, all) - 5) / 5) * 5);
+      yConfig.max = Math.ceil((Math.max.apply(null, all) + 5) / 5) * 5;
+    }
+  }
+
+  function whenReady(cb) {
+    var tries = 0;
+    (function attempt() {
+      if (window.TRMNLCharts && window.TRMNLPaint && window.Highcharts) return cb();
+      if (++tries > 200) return;
+      setTimeout(attempt, 50);
+    })();
+  }
+
+  // ---------------------------------------------------------------
+  // initStageShades(hostId)
+  // Gives every `.stage-meta[data-shade]` inside the host its own dithered fill.
+  // Redraws when the mode or theme changes.
+  // ---------------------------------------------------------------
+  function initStageShades(hostId) {
+    whenReady(function () {
+      TRMNLPaint.watch(hostId, function () {
+        var host = document.getElementById(hostId);
+        if (!host) return;
+        var bars = host.querySelectorAll(".stage-meta");
+        for (var i = 0; i < bars.length; i++) {
+          TRMNLPaint.apply(bars[i], TRMNLPaint.bg(bars[i].getAttribute("data-shade"), { el: bars[i] }));
+        }
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------
+  // renderHistoryChart(elementId, options)
+  //   fill       true = size the chart to its container's height (default true)
+  //   height     fixed height in design px when fill is false (default 180)
+  //   lineWidth  line width (default 4)
+  //   xTick      approx. pixels between x-axis labels (default 90)
+  //   xLabelY    vertical offset of x-axis labels (default 22)
+  //   spacing    [top, right, bottom, left] chart padding (default [8, 10, 4, 10])
+  //   hideYAxis  true = no y-axis numbers (gridlines stay)
+  // ---------------------------------------------------------------
+  function renderHistoryChart(el, o) {
+    o = o || {};
+    var fill = o.fill !== false;
+    whenReady(function () {
+      // Rebuilds on device, scale, mode, dark mode and theme changes
+      TRMNLCharts.watch(el, function () {
+        var px = function (v) { return TRMNLPaint.px(v, { el: el }); };
+        var node = document.getElementById(el);
+        var height = fill && node && node.clientHeight > 60 ? node.clientHeight : px(o.height || 180);
+        var labelStyle = TRMNLCharts.textStyle("chart-label", { el: el });
+
+        // label the most recent point
+        var points = scores.map(function (p, i) {
+          if (i !== scores.length - 1) return p;
+          return { x: p[0], y: p[1], dataLabels: { enabled: true, y: -px(10), style: labelStyle } };
+        });
+
+        var lineSeries = {
+          type: "spline", name: seriesName, data: points, lineWidth: px(o.lineWidth || 4),
+          color: TRMNLCharts.series(0, 2, { el: el }),
+          // 28 markers get crowded, so only show them on short ranges
+          marker: { enabled: scores.length <= 14, radius: px(4) }, zIndex: 3
+        };
+
+        // invisible base series + visible span series, stacked, to draw a band or floating bars
+        var baseSeries = function (type) {
+          return { type: type, name: "Lower bound", data: bandBase, color: "transparent",
+                   fillOpacity: 0, lineWidth: 0, borderWidth: 0, marker: { enabled: false }, zIndex: 1 };
+        };
+
+        var seriesList;
+        if (metric === "body_battery") {
+          // one floating bar per day, from the day's low to its high
+          seriesList = [
+            baseSeries("column"),
+            { type: "column", name: "Low to high", data: bandSpan, borderWidth: 0,
+              color: TRMNLCharts.series(0, 2, { el: el }), zIndex: 2 }
+          ];
+        } else if (metric === "hrv") {
+          // shaded balanced range with last night's HRV on top
+          seriesList = [
+            baseSeries("areaspline"),
+            { type: "areaspline", name: "Balanced range", data: bandSpan, lineWidth: 0, fillOpacity: 0.35,
+              color: TRMNLCharts.series(1, 2, { el: el }), marker: { enabled: false }, zIndex: 2 },
+            lineSeries
+          ];
+        } else {
+          seriesList = [lineSeries];
+        }
+
+        return Highcharts.chart(el, TRMNLCharts.merge(TRMNLCharts.options({ el: el }), {
+          chart: { type: "spline", height: height, spacing: px(o.spacing || [8, 10, 4, 10]) },
+          legend: { enabled: false },
+          plotOptions: {
+            series: { animation: false, enableMouseTracking: false },
+            column: { stacking: "normal", pointPadding: 0.1, groupPadding: 0.05 },
+            areaspline: { stacking: "normal" }
+          },
+          series: seriesList,
+          yAxis: {
+            title: { text: null },
+            labels: { enabled: !o.hideYAxis },
+            min: yConfig.min, max: yConfig.max, tickInterval: yConfig.tickInterval,
+            reversedStacks: false,   // first (invisible) series sits at the bottom of the stack
+            gridLineDashStyle: "shortdot"
+          },
+          xAxis: {
+            type: "datetime",
+            lineWidth: 0,
+            gridLineDashStyle: "dot",
+            tickWidth: 1,
+            tickLength: 0,
+            tickPixelInterval: px(o.xTick || 90),
+            dateTimeLabelFormats: { day: "%b %e" },
+            labels: { padding: px(5), y: px(o.xLabelY || 22) }
+          }
+        }));
+      });
+    });
+  }
+</script>
+{% endunless %}

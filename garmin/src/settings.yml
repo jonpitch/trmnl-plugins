@@ -1,0 +1,52 @@
+---
+strategy: none
+no_screen_padding: 'no'
+dark_mode: 'no'
+static_data: ''
+polling_verb: get
+framework_version: 3.4.7
+serverless_language: node
+refresh_interval_floor: '1440'
+polling_url: ''
+polling_headers: ''
+polling_body: ''
+id: 562607
+oauth_enabled: 'false'
+oauth_pkce_enabled: 'no'
+custom_fields:
+- keyname: garmin_personal_api_key
+  field_type: string
+  name: Garmin Personal API Key
+  description: Your Garmin personal API key
+  placeholder: CGDC_1234_abcd
+- keyname: metric
+  field_type: select
+  name: Metric
+  description: Which health metric to display
+  options:
+  - Sleep
+  - Stress
+  - HRV
+  - Body Battery
+  default: sleep
+- keyname: timeframe
+  field_type: select
+  name: Timeframe
+  description: Select timeframe to measure
+  options:
+  - 7 days
+  - 4 weeks
+  default: 7_days
+- keyname: quadrant
+  field_type: select
+  name: Quadrant Display
+  description: Which portion of the screen to show in quadrant layout
+  options:
+  - Hero
+  - Stats
+  - Stages
+  - Graph
+  default: graph
+name: Garmin Connect
+description: Garmin connect data
+refresh_interval: 1440

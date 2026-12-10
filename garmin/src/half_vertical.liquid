@@ -1,0 +1,65 @@
+{% comment %}
+  GARMIN METRIC: HALF VERTICAL (one column)
+  Priority from the top: hero, stages, then the chart takes whatever height is left.
+  The metrics section is dropped. Requires the Shared tab.
+{% endcomment %}
+{% if api_failed %}
+{{ api_error_html }}
+{% else %}
+{% if has_data %}
+<style>
+  .hv-col    { flex: 1 1 0; min-width: 0; min-height: 0; align-self: stretch; display: flex; flex-direction: column; gap: 12px; }
+  .hv-hero   { flex: none; }
+  .hv-stages { flex: none; display: flex; flex-direction: column; gap: 8px; }
+  .hv-chart  { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+  #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+</style>
+
+<div class="layout layout--col layout--stretch">
+  <div class="hv-col">
+
+    <div class="hv-hero">
+      <div class="item">
+        <div class="meta"></div>
+        <div class="content">
+          <span class="value value--xxlarge value--tnums">{{ hero_value }}</span>
+          <span class="label">{{ hero_label }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="hv-stages" id="metric-stages">
+      <span class="label">{{ stage_title }}</span>
+      <div class="stage-grid">
+        {% for value in stage_values %}
+        <div class="item">
+          <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
+          <div class="content">
+            <span class="value  value--tnums">{{ value }}</span>
+            <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="hv-chart">
+      <span class="label">{{ history_label }}</span>
+      <div id="metric-chart"></div>
+    </div>
+
+  </div>
+</div>
+{% else %}
+  <div class="layout"><span class="label">No data</span></div>
+{% endif %}
+
+{{ title_bar }}
+
+{% if has_data %}
+<script type="text/javascript">
+  initStageShades("metric-stages");
+  renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+</script>
+{% endif %}
+{% endif %}

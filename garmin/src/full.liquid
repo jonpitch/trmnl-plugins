@@ -1,0 +1,94 @@
+{% comment %}
+  ---------------------------------------------------------------
+  GARMIN METRIC: FULL LAYOUT (generic)
+  Requires the Shared tab, which provides has_data, hero_value/hero_label,
+  fact_* and stage_* arrays, history_label, icon/fact/stage CSS, Highcharts,
+  renderHistoryChart and initStageShades.
+  ---------------------------------------------------------------
+{% endcomment %}
+{% if api_failed %}
+{{ api_error_html }}
+{% else %}
+<style>
+  /* Full-layout structure */
+  .mx-col       { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
+  .mx-hero      { flex: 40 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+  .mx-facts     { flex: 60 1 0; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 8px 12px; }
+  .mx-fact--wide { grid-column: 1 / -1; margin-bottom: 24px; }   /* extra space after a full-width first row */
+  .mx-stages    { flex: 40 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .mx-chart-wrap { flex: 60 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+  #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+</style>
+
+{% if has_data %}
+<div class="layout layout--row layout--stretch" style="gap: 20px;">
+
+  <!-- LEFT COLUMN -->
+  <div class="mx-col">
+
+    <!-- Top: latest value of the selected metric -->
+    <div class="mx-hero">
+      <div class="item">
+        <div class="meta"></div>
+        <div class="content">
+          <span class="value value--xxxlarge value--tnums">{{ hero_value }}</span>
+          <span class="label">{{ hero_label }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom: key numbers with icons -->
+    <div class="mx-facts">
+      {% for icon in fact_icons %}
+      <div class="mx-fact{% if forloop.first and fact_wide %} mx-fact--wide{% endif %}">
+        <span class="gi {{ icon }}"></span>
+        <div class="mx-fact-text">
+          <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+          <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN -->
+  <div class="mx-col">
+
+    <!-- Top: 2x2 detail cards (each card's bar has its own shade) -->
+    <div class="mx-stages" id="metric-stages">
+      <span class="label">{{ stage_title }}</span>
+
+      <div class="stage-grid">
+        {% for value in stage_values %}
+        <div class="item">
+          <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
+          <div class="content">
+            <span class="value value--tnums">{{ value }}</span>
+            <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Bottom: history chart -->
+    <div class="mx-chart-wrap">
+      <span class="label">{{ history_label }}</span>
+      <div id="metric-chart"></div>
+    </div>
+  </div>
+</div>
+{% else %}
+  <div class="layout"><span class="label">No data</span></div>
+{% endif %}
+
+<div class="title_bar">
+  <img class="image" src="https://static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/mdpi/gc-app-tile_@120.png" />
+  <span class="title">{{ trmnl.plugin_settings.instance_name }}</span>
+</div>
+
+<script type="text/javascript">
+  initStageShades("metric-stages");
+  renderHistoryChart("metric-chart", { fill: true });
+</script>
+{% endif %}

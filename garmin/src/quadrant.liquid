@@ -1,0 +1,85 @@
+{% comment %}
+  GARMIN METRIC: QUADRANT
+  Shows one part of the screen, chosen by the quadrant_view setting (hero | stats | stages | graph),
+  using the whole space. Requires the Shared tab.
+{% endcomment %}
+{% if api_failed %}
+{{ api_error_html }}
+{% else %}
+{% if has_data %}
+<style>
+  .q-fill    { flex: 1 1 0; min-width: 0; min-height: 0; align-self: stretch; display: flex; flex-direction: column; gap: 8px; }
+  .q-center  { justify-content: center; align-items: center; text-align: center; }
+  .q-stats   { display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 8px 12px; flex: 1 1 0; }
+  .q-stats .gi { width: 30px; height: 30px; }
+  .q-stats .mx-fact--wide { grid-column: 1 / -1; }
+  .q-stages  { justify-content: center; }
+  #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+</style>
+
+<div class="layout layout--col layout--stretch">
+{% case quadrant_view %}
+
+  {% when "stats" %}
+  <div class="q-fill">
+    <div class="q-stats">
+      {% for icon in fact_icons %}
+      <div class="mx-fact{% if forloop.first and fact_wide %} mx-fact--wide{% endif %}">
+        <span class="gi {{ icon }}"></span>
+        <div class="mx-fact-text">
+          <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+          <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% when "stages" %}
+  <div class="q-fill q-stages" id="metric-stages">
+    <span class="label">{{ stage_title }}</span>
+    <div class="stage-grid">
+      {% for value in stage_values %}
+        <div class="item">
+          <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
+          <div class="content">
+            <span class="value  value--tnums">{{ value }}</span>
+            <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
+          </div>
+        </div>
+        {% endfor %}
+    </div>
+  </div>
+
+  {% when "graph" %}
+  <div class="q-fill">
+    <span class="label">{{ history_label }}</span>
+    <div id="metric-chart"></div>
+  </div>
+
+  {% else %}
+  <div class="q-fill q-center">
+    <div class="item">
+        <div class="meta"></div>
+        <div class="content">
+          <span class="value value--xxxlarge value--tnums">{{ hero_value }}</span>
+          <span class="label">{{ hero_label }}</span>
+        </div>
+      </div>
+  </div>
+
+{% endcase %}
+</div>
+{% else %}
+  <div class="layout"><span class="label">No data</span></div>
+{% endif %}
+
+{{ title_bar }}
+
+{% if has_data %}
+<script type="text/javascript">
+  {% if quadrant_view == "stages" %}initStageShades("metric-stages");{% endif %}
+  {% if quadrant_view == "graph" %}renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 90, xLabelY: 18, spacing: [4, 6, 2, 6] });{% endif %}
+</script>
+{% endif %}
+{% endif %}
