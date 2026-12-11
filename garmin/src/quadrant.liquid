@@ -14,6 +14,14 @@
   .q-stats .gi { width: 30px; height: 30px; }
   .q-stats .mx-fact--wide { grid-column: 1 / -1; }
   .q-stages  { justify-content: center; }
+
+  /* hero view: big number on the left, three key metrics on the right */
+  .q-hero-row   { flex: 1 1 0; min-width: 0; min-height: 0; align-self: stretch; display: flex; flex-direction: row; align-items: center; gap: 16px; }
+  .q-hero       { flex: 1 1 0; min-width: 0; }
+  .q-hero-facts { flex: 0 0 42%; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
+  .q-hero-facts .gi { width: 26px; height: 26px; }
+  .q-hero-facts .mx-fact { gap: 8px; }
+  .q-hero-facts .mx-fact-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
 </style>
 
@@ -58,14 +66,32 @@
   </div>
 
   {% else %}
-  <div class="q-fill q-center">
-    <div class="item">
+  <div class="q-hero-row">
+    <div class="q-hero">
+      <div class="item">
         <div class="meta"></div>
         <div class="content">
           <span class="value value--xxxlarge value--tnums">{{ hero_value }}</span>
           <span class="label">{{ hero_label }}</span>
         </div>
       </div>
+    </div>
+    <div class="q-hero-facts">
+      {% assign shown = 0 %}
+      {% for icon in fact_icons %}
+        {% if forloop.first and fact_wide %}{% continue %}{% endif %}
+        {% if shown < 3 %}
+        <div class="mx-fact">
+          <span class="gi {{ icon }}"></span>
+          <div class="mx-fact-text">
+            <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+            <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+          </div>
+        </div>
+        {% assign shown = shown | plus: 1 %}
+        {% endif %}
+      {% endfor %}
+    </div>
   </div>
 
 {% endcase %}
@@ -78,8 +104,10 @@
 
 {% if has_data %}
 <script type="text/javascript">
-  {% if quadrant_view == "stages" %}initStageShades("metric-stages");{% endif %}
-  {% if quadrant_view == "graph" %}renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 90, xLabelY: 18, spacing: [4, 6, 2, 6] });{% endif %}
+  onReady(function () {
+    {% if quadrant_view == "stages" %}initStageShades("metric-stages");{% endif %}
+    {% if quadrant_view == "graph" %}renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 90, xLabelY: 18, spacing: [4, 6, 2, 6] });{% endif %}
+  });
 </script>
 {% endif %}
 {% endif %}

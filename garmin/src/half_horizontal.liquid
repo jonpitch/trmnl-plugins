@@ -1,6 +1,7 @@
 {% comment %}
   GARMIN METRIC: HALF HORIZONTAL (two columns)
-  Left, top row: hero and stages side by side. Left, bottom row: metrics.
+  Left, top row: hero and stages side by side. Left, bottom row: metrics, in rows of three
+  (the wide time-range row is dropped); rows that do not fit are hidden.
   Right: chart. Requires the Shared tab.
 {% endcomment %}
 {% if api_failed %}
@@ -31,7 +32,7 @@
 
 <div class="layout layout--row layout--stretch" style="gap: 16px;">
 
-  <div class="hh-col hh-left">
+  <div class="hh-col hh-left" id="hh-left">
 
     <div class="hh-top">
       <div class="hh-hero">
@@ -61,7 +62,8 @@
 
     <div class="hh-facts">
       {% for icon in fact_icons %}
-      <div class="mx-fact{% if forloop.first and fact_wide %} mx-fact--wide{% endif %}">
+      {% if forloop.first and fact_wide %}{% continue %}{% endif %}
+      <div class="mx-fact hh-fact">
         <span class="gi {{ icon }}"></span>
         <div class="mx-fact-text">
           <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
@@ -87,8 +89,11 @@
 
 {% if has_data %}
 <script type="text/javascript">
-  initStageShades("metric-stages");
-  renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+  onReady(function () {
+    initStageShades("metric-stages");
+    renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+    fitFacts("hh-left", ".hh-fact", 3);
+  });
 </script>
 {% endif %}
 {% endif %}
