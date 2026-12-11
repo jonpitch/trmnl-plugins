@@ -26,7 +26,7 @@
 {% capture api_error_html %}<div class="layout" style="display: flex; align-items: center; justify-content: center; text-align: center;"><span class="value">an API request failed</span></div>{% endcapture %}
 
 {% comment %} ---- quadrant: which part to show (hero | stats | stages | graph). Setting key is assumed. ---- {% endcomment %}
-{% assign quadrant_view = trmnl.plugin_settings.custom_fields_values.quadrant_view | default: "hero" %}
+{% assign quadrant_view = trmnl.plugin_settings.custom_fields_values.quadrant | default: "hero" %}
 
 {% comment %} ---- title bar shared by the compact variants ---- {% endcomment %}
 {% capture title_bar %}<div class="title_bar"><img class="image" src="https://static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/mdpi/gc-app-tile_@120.png" /><span class="title">{{ trmnl.plugin_settings.instance_name }}</span></div>{% endcapture %}
@@ -298,6 +298,29 @@
     }
   }
 
+  // run fn once the DOM is ready: on DOMContentLoaded, or straight away if that already fired
+  function onReady(fn) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn);
+    else fn();
+  }
+
+  // Show as many rows of metrics as the host has room for, `perRow` at a time (never fewer than one row).
+  function fitFacts(hostId, itemSel, perRow) {
+    var host = document.getElementById(hostId);
+    if (!host) return;
+    var run = function () {
+      var items = Array.prototype.slice.call(host.querySelectorAll(itemSel));
+      items.forEach(function (e) { e.style.display = ""; });
+      var shown = items.length;
+      while (shown > perRow && host.scrollHeight > host.clientHeight + 1) {
+        shown = Math.max(perRow, shown - perRow);
+        items.forEach(function (e, i) { e.style.display = i < shown ? "" : "none"; });
+      }
+    };
+    run();
+    window.addEventListener("load", run);   // fonts and the chart can change heights after first paint
+  }
+
   function whenReady(cb) {
     var tries = 0;
     (function attempt() {
@@ -362,7 +385,7 @@
         // invisible base series + visible span series, stacked, to draw a band or floating bars
         var baseSeries = function (type) {
           return { type: type, name: "Lower bound", data: bandBase, color: "transparent",
-                   fillOpacity: 0, lineWidth: 0, borderWidth: 0, marker: { enabled: false }, zIndex: 1 };
+                   lineWidth: 0, borderWidth: 0, marker: { enabled: false }, zIndex: 1 };
         };
 
         var seriesList;
@@ -377,8 +400,8 @@
           // shaded balanced range with last night's HRV on top
           seriesList = [
             baseSeries("areaspline"),
-            { type: "areaspline", name: "Balanced range", data: bandSpan, lineWidth: 0, fillOpacity: 0.35,
-              color: TRMNLCharts.series(1, 2, { el: el }), marker: { enabled: false }, zIndex: 2 },
+            { type: "areaspline", name: "Balanced range", data: bandSpan, lineWidth: 0, fillOpacity: 1,
+              color: TRMNLCharts.paint("gray-60", { el: el }), marker: { enabled: false }, zIndex: 2 },
             lineSeries
           ];
         } else {

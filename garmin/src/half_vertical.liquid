@@ -58,8 +58,10 @@
 
 {% if has_data %}
 <script type="text/javascript">
-  initStageShades("metric-stages");
-  renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+  onReady(function () {
+    initStageShades("metric-stages");
+    renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+  });
 </script>
 {% endif %}
 {% endif %}

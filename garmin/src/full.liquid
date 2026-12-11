@@ -88,7 +88,9 @@
 </div>
 
 <script type="text/javascript">
-  initStageShades("metric-stages");
-  renderHistoryChart("metric-chart", { fill: true });
+  onReady(function () {
+    initStageShades("metric-stages");
+    renderHistoryChart("metric-chart", { fill: true });
+  });
 </script>
 {% endif %}
