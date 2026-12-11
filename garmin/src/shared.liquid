@@ -25,7 +25,7 @@
 {% if api_error %}{% assign api_failed = true %}{% endif %}
 {% capture api_error_html %}<div class="layout" style="display: flex; align-items: center; justify-content: center; text-align: center;"><span class="value">an API request failed</span></div>{% endcapture %}
 
-{% comment %} ---- quadrant: which part to show (hero | stats | stages | graph). Setting key is assumed. ---- {% endcomment %}
+{% comment %} ---- quadrant: which part to show (hero | stats | stages | graph). ---- {% endcomment %}
 {% assign quadrant_view = trmnl.plugin_settings.custom_fields_values.quadrant | default: "hero" %}
 
 {% comment %} ---- title bar shared by the compact variants ---- {% endcomment %}
@@ -305,6 +305,8 @@
   }
 
   // Show as many rows of metrics as the host has room for, `perRow` at a time (never fewer than one row).
+  // Re-checked when the page finishes loading, shortly after, and whenever the host resizes, because
+  // fonts and the framework's scaling can change heights after the first paint.
   function fitFacts(hostId, itemSel, perRow) {
     var host = document.getElementById(hostId);
     if (!host) return;
@@ -312,13 +314,20 @@
       var items = Array.prototype.slice.call(host.querySelectorAll(itemSel));
       items.forEach(function (e) { e.style.display = ""; });
       var shown = items.length;
-      while (shown > perRow && host.scrollHeight > host.clientHeight + 1) {
+      while (shown > perRow && host.scrollHeight > host.clientHeight + 2) {
         shown = Math.max(perRow, shown - perRow);
         items.forEach(function (e, i) { e.style.display = i < shown ? "" : "none"; });
       }
+      host.setAttribute("data-facts-shown", shown);   // handy when checking a device
     };
     run();
-    window.addEventListener("load", run);   // fonts and the chart can change heights after first paint
+    window.addEventListener("load", run);
+    [250, 1000].forEach(function (ms) { setTimeout(run, ms); });
+    if (window.ResizeObserver) {
+      var ro = new ResizeObserver(run);
+      ro.observe(host);
+      Array.prototype.forEach.call(host.children, function (c) { if (!c.querySelector(itemSel)) ro.observe(c); });
+    }
   }
 
   function whenReady(cb) {

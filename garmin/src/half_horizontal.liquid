@@ -1,7 +1,7 @@
 {% comment %}
   GARMIN METRIC: HALF HORIZONTAL (two columns)
   Left, top row: hero and stages side by side. Left, bottom row: metrics, in rows of three
-  (the wide time-range row is dropped); rows that do not fit are hidden.
+  (the wide time-range row only shows on large screens); rows that do not fit are hidden.
   Right: chart. Requires the Shared tab.
 {% endcomment %}
 {% if api_failed %}
@@ -15,8 +15,11 @@
   #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
 
   /* top row: hero | stages (2x2) */
-  .hh-top    { flex: none; display: flex; flex-direction: row; align-items: flex-start; gap: 14px; }
-  .hh-hero   { flex: 0 0 36%; min-width: 0; }
+  .hh-top    { flex: none; display: flex; flex-direction: row; align-items: stretch; gap: 14px; }
+  .hh-hero   { flex: 0 0 36%; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .hh-hero > .label { display: none; }
+  .hh-hero > .item  { flex: 1 0 auto; }     /* grows to the stages' height, never shrinks below its own content */
+  .hh-hero .content { display: flex; flex-direction: column; justify-content: center; }
   .hh-stages { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .hh-stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
   .hh-stage-grid .value { font-size: 20px; line-height: 1.1; }
@@ -28,6 +31,18 @@
   .hh-facts .mx-fact--wide { grid-column: 1 / -1; }
   .hh-facts .value { font-size: 14px; line-height: 1.1; }
   .hh-facts .mx-fact-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hh-wide   { display: none; }
+
+  /* large screens (X): more room, so use it. Larger metrics, plus the time-range row. */
+  @media (min-width: 1000px) {
+    .hh-hero > .label { display: block; visibility: hidden; }   /* stands in for the stages title so the bar lines up with the cards */
+    .hh-wide   { display: flex; }
+    .hh-facts  { gap: 14px 12px; }
+    .hh-facts .gi { width: 30px; height: 30px; }
+    .hh-facts .mx-fact { gap: 10px; }
+    .hh-facts .value { font-size: 22px; }
+    .hh-stage-grid .value { font-size: 26px; }
+  }
 </style>
 
 <div class="layout layout--row layout--stretch" style="gap: 16px;">
@@ -36,6 +51,7 @@
 
     <div class="hh-top">
       <div class="hh-hero">
+        <span class="label" aria-hidden="true">&nbsp;</span>
         <div class="item">
         <div class="meta"></div>
         <div class="content">
@@ -61,6 +77,15 @@
     </div>
 
     <div class="hh-facts">
+      {% if fact_wide %}
+      <div class="mx-fact mx-fact--wide hh-wide">
+        <span class="gi {{ fact_icons[0] }}"></span>
+        <div class="mx-fact-text">
+          <span class="value value--small value--tnums">{{ fact_values[0] }}</span>
+          <span class="label label--small">{{ fact_labels[0] }}</span>
+        </div>
+      </div>
+      {% endif %}
       {% for icon in fact_icons %}
       {% if forloop.first and fact_wide %}{% continue %}{% endif %}
       <div class="mx-fact hh-fact">

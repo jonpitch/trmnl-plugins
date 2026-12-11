@@ -1,7 +1,7 @@
 {% comment %}
   GARMIN METRIC: HALF VERTICAL (one column)
-  Priority from the top: hero, stages, then the chart takes whatever height is left.
-  The metrics section is dropped. Requires the Shared tab.
+  Priority from the top: hero with two metrics beside it, stages, then the chart takes whatever
+  height is left. The rest of the metrics are dropped. Requires the Shared tab.
 {% endcomment %}
 {% if api_failed %}
 {{ api_error_html }}
@@ -9,7 +9,12 @@
 {% if has_data %}
 <style>
   .hv-col    { flex: 1 1 0; min-width: 0; min-height: 0; align-self: stretch; display: flex; flex-direction: column; gap: 12px; }
-  .hv-hero   { flex: none; }
+  .hv-hero   { flex: none; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 12px; }   /* same columns as the stage grid below */
+  .hv-hero-main  { min-width: 0; }
+  .hv-hero-facts { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+  .hv-hero-facts .gi { width: 26px; height: 26px; }
+  .hv-hero-facts .mx-fact { gap: 8px; }
+  .hv-hero-facts .mx-fact-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hv-stages { flex: none; display: flex; flex-direction: column; gap: 8px; }
   .hv-chart  { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
   #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
@@ -19,12 +24,30 @@
   <div class="hv-col">
 
     <div class="hv-hero">
-      <div class="item">
-        <div class="meta"></div>
-        <div class="content">
-          <span class="value value--xxlarge value--tnums">{{ hero_value }}</span>
-          <span class="label">{{ hero_label }}</span>
+      <div class="hv-hero-main">
+        <div class="item">
+          <div class="meta"></div>
+          <div class="content">
+            <span class="value value--xxlarge value--tnums">{{ hero_value }}</span>
+            <span class="label">{{ hero_label }}</span>
+          </div>
         </div>
+      </div>
+      <div class="hv-hero-facts">
+        {% assign shown = 0 %}
+        {% for icon in fact_icons %}
+          {% if forloop.first and fact_wide %}{% continue %}{% endif %}
+          {% if shown < 2 %}
+          <div class="mx-fact">
+            <span class="gi {{ icon }}"></span>
+            <div class="mx-fact-text">
+              <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+              <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+            </div>
+          </div>
+          {% assign shown = shown | plus: 1 %}
+          {% endif %}
+        {% endfor %}
       </div>
     </div>
 
