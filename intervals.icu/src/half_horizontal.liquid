@@ -21,10 +21,21 @@
 <script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>
 <script src="https://trmnl.com/js/highcharts/12.3.0/pattern-fill.js"></script>
 
-<div class="layout layout--row layout--stretch" style="gap: 16px;">
+<style>
+  .fh-left  { flex: 0 0 15%; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+  .fh-chart { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; }
+  /* large screens (X): bigger numbers, a little more width for them */
+  @media (min-width: 1000px) {
+    .fh-left { flex-basis: 19%; }
+    .fh-left .value { font-size: 64px; line-height: 1; }
+    .fh-left .label { font-size: 20px; }
+  }
+</style>
+
+<div class="layout layout--row layout--stretch" style="gap: 10px;">
 
   <!-- Left: number cards stacked, spread over the full height -->
-  <div style="flex: 3 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column;">
+  <div class="fh-left">
     <div class="grid grid--cols-1" style="flex: 1 1 0; min-height: 0; align-content: space-between;">
     <div class="item">
       <div class="meta"></div>
@@ -51,12 +62,12 @@
   </div>
 
   <!-- Right: chart, full height -->
-  <div id="fitness-chart" style="flex: 7 1 0; min-width: 0; min-height: 0; overflow: hidden;"></div>
+  <div id="fitness-chart" class="fh-chart"></div>
 </div>
 
 {{ title_bar }}
 
 <script type="text/javascript">
-  renderFormChart("fitness-chart", { fill: true, hideYAxis: true, lineWidth: 3, xTick: 110, xLabelY: 20, spacing: [6, 8, 4, 8] });
+  renderFormChart("fitness-chart", { fill: true, hideYAxis: true, lineWidth: 3, xTick: 110, xLabelY: 20, spacing: [6, 4, 4, 4] });
 </script>
 {% endif %}
