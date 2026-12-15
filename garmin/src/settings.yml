@@ -47,6 +47,6 @@ custom_fields:
   - Stages
   - Graph
   default: graph
-name: Garmin Connect
-description: Garmin connect data
+name: Garmin Metric Trends
+description: Garmin metric 7-day or 4-week trend
 refresh_interval: 1440
