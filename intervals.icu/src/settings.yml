@@ -33,5 +33,5 @@ custom_fields:
   - fitness
   default: calendar
 name: Intervals.icu
-description: ''
+description: Your training week and form
 refresh_interval: 360
