@@ -17,7 +17,9 @@ custom_fields:
 - keyname: author_bio
   field_type: author_bio
   name: About This Plugin
+  category: personal,analytics
   github_url: https://github.com/jonpitch/trmnl-plugins
+  email_address: 3340p0nt@mail.pitcherella.com
 - keyname: intervals_athlete_id
   field_type: string
   name: Intervals.icu Athlete ID

@@ -1,13 +1,11 @@
-# TRMNLP configuration
-# {{ env.VARIABLE }} interpolation is available here
 ---
 watch:
 - ".trmnlp.yml"
 - src
 custom_fields:
   garmin_personal_api_key: "{{ env.GARMIN_API_KEY }}"
-  metric: sleep
-  timeframe: 7_days
+  metric: stress
+  timeframe: 4_weeks
   quadrant: graph
 variables:
   trmnl: {}

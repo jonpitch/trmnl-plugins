@@ -35,8 +35,8 @@
       <div class="mx-fact{% if forloop.first and fact_wide %} mx-fact--wide{% endif %}">
         <span class="gi {{ icon }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
-          <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+          <span class="value value--xsmall lg:value--base value--tnums">{{ fact_values[forloop.index0] }}</span>
+          <span class="label label--small lg:label--base">{{ fact_labels[forloop.index0] }}</span>
         </div>
       </div>
       {% endfor %}
@@ -51,7 +51,7 @@
         <div class="item">
           <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
           <div class="content">
-            <span class="value  value--tnums">{{ value }}</span>
+            <span class="value lg:value--large value--tnums">{{ value }}</span>
             <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
           </div>
         </div>
@@ -84,8 +84,8 @@
         <div class="mx-fact">
           <span class="gi {{ icon }}"></span>
           <div class="mx-fact-text">
-            <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
-            <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+            <span class="value value--small lg:landscape:value--base value--tnums">{{ fact_values[forloop.index0] }}</span>
+            <span class="label label--small lg:label--base">{{ fact_labels[forloop.index0] }}</span>
           </div>
         </div>
         {% assign shown = shown | plus: 1 %}

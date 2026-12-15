@@ -22,15 +22,12 @@
   .hh-hero .content { display: flex; flex-direction: column; justify-content: center; }
   .hh-stages { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .hh-stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
-  .hh-stage-grid .value { font-size: calc(20px * var(--text-ui-scale, 1)); line-height: 1.1; }
 
   /* bottom row: metrics, three per row, compact */
   .hh-facts  { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
   .hh-facts .gi { width: 20px; height: 20px; }
   .hh-facts .mx-fact { gap: 6px; }
   .hh-facts .mx-fact--wide { grid-column: 1 / -1; }
-  .hh-facts .value { font-size: calc(14px * var(--text-ui-scale, 1)); line-height: 1.1; }
-  .hh-facts .mx-fact-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hh-wide   { display: none; }
 
   /* large screens (X): more room, so use it. Larger metrics, plus the time-range row. */
@@ -40,8 +37,6 @@
     .hh-facts  { gap: 14px 12px; }
     .hh-facts .gi { width: 30px; height: 30px; }
     .hh-facts .mx-fact { gap: 10px; }
-    .hh-facts .value { font-size: calc(22px * var(--text-ui-scale, 1)); }
-    .hh-stage-grid .value { font-size: calc(26px * var(--text-ui-scale, 1)); }
   }
 </style>
 
@@ -67,7 +62,7 @@
         <div class="item">
           <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
           <div class="content">
-            <span class="value  value--tnums">{{ value }}</span>
+            <span class="value value--xsmall lg:landscape:value--base value--tnums">{{ value }}</span>
             <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
           </div>
         </div>
@@ -81,7 +76,7 @@
       <div class="mx-fact mx-fact--wide hh-wide">
         <span class="gi {{ fact_icons[0] }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--small value--tnums">{{ fact_values[0] }}</span>
+          <span class="value value--xxsmall lg:landscape:value--small value--tnums">{{ fact_values[0] }}</span>
           <span class="label label--small">{{ fact_labels[0] }}</span>
         </div>
       </div>
@@ -91,7 +86,7 @@
       <div class="mx-fact hh-fact">
         <span class="gi {{ icon }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+          <span class="value value--xxsmall lg:landscape:value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
           <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
         </div>
       </div>
