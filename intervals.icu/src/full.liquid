@@ -45,7 +45,7 @@
   </div>
 
   <!-- BOTTOM HALF: 42-day form chart -->
-  <div id="fitness-chart" class="w--full"></div>
+  <div id="{{ chart_id }}" class="w--full"></div>
 </div>
 
 {{ title_bar }}
@@ -99,7 +99,7 @@
   }
 
   whenReady(function () {
-    var el = "fitness-chart";
+    var el = "{{ chart_id }}";
 
     // Rebuilds on device, scale, mode, dark mode and theme changes
     TRMNLCharts.watch(el, function () {
@@ -161,4 +161,4 @@
     });
   });
 </script>
-{% endif %}
+{% endif %}

@@ -21,9 +21,15 @@
 <script src="https://trmnl.com/js/highcharts/12.3.0/highcharts.js"></script>
 <script src="https://trmnl.com/js/highcharts/12.3.0/pattern-fill.js"></script>
 
-<div class="layout layout--col" style="gap: 10px; align-items: stretch; width: 100%;">
+<style>
+  .layout.fv-stack { gap: 10px; align-items: stretch; width: 100%; }
+  .grid.fv-cards { flex: none; width: 100%; }
+  .fv-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+</style>
 
-  <div class="grid grid--cols-3" style="flex: none; width: 100%;">
+<div class="layout layout--col fv-stack">
+
+  <div class="grid grid--cols-3 fv-cards">
     <div class="item">
       <div class="meta"></div>
       <div class="content">
@@ -47,12 +53,12 @@
     </div>
   </div>
 
-  <div id="fitness-chart" style="flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden;"></div>
+  <div id="{{ chart_id }}" class="fv-chart"></div>
 </div>
 
 {{ title_bar }}
 
 <script type="text/javascript">
-  renderFormChart("fitness-chart", { fill: true, hideYAxis: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+  renderFormChart("{{ chart_id }}", { fill: true, hideYAxis: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
 </script>
-{% endif %}
+{% endif %}

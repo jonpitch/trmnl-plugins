@@ -1,0 +1,18 @@
+name: lint
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: [garmin, intervals.icu]
+    steps:
+      - uses: actions/checkout@v4
+      - name: trmnlp lint
+        run: docker run --rm --volume "$PWD:/plugin" trmnl/trmnlp lint -d "${{ matrix.plugin }}"

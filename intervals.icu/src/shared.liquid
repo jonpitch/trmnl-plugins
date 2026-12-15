@@ -9,13 +9,15 @@
   Also defines `title_bar`, which every variant prints.
 
   Data
-    IDX_0.data  planned:   name, type, moving_time, workout_doc, start_date_local
-    IDX_1.data  completed: name, type, elapsed_time, start_date_local, skyline_chart_bytes
+    IDX_0.data  planned:   id, name, type, moving_time, workout_doc, start_date_local
+    IDX_1.data  completed: name, type, elapsed_time, start_date_local, skyline_chart_bytes, paired_event_id
     IDX_2       fitness: [{ id, atl, ctl }, ...] (the array itself, or an object with a `data` array)
   ---------------------------------------------------------------
 {% endcomment %}
 {% assign display_mode = trmnl.plugin_settings.custom_fields_values.display | default: "fitness" %}
 {% comment %} Plugin logo for the title bar. Set to "" to reserve an empty space instead. {% endcomment %}
+{% comment %} Unique id for the fitness chart element, shared by every variant. {% endcomment %}
+{% assign chart_id = "fitness-chart" | append_random %}
 {% assign logo_url = "https://intervals.icu/logo-120.png" %}
 
 {% comment %} Title bar shared by every variant. The week range is only shown for the calendar. {% endcomment %}
@@ -35,30 +37,30 @@
   /* ---- columns (full, half horizontal) ---- */
   .cal-col  { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
   .cal-col + .cal-col { border-left: 1px dotted currentColor; padding-left: 5px; }
-  .cal-head { font-size: 12px; line-height: 1.2; padding-bottom: 3px; border-bottom: 1px solid currentColor; white-space: nowrap; }
+  .cal-head { font-size: calc(12px * var(--text-ui-scale, 1)); line-height: 1.2; padding-bottom: 3px; border-bottom: 1px solid currentColor; white-space: nowrap; }
   .cal-head--today { font-weight: 800; border-bottom: 4px solid currentColor; }
 
   /* ---- rows (half vertical) and today/tomorrow rows (quadrant) ---- */
   .cal-row { min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 6px; overflow: hidden; padding: 3px 0; }
   .cal-row + .cal-row { border-top: 1px dotted currentColor; }
-  .cal-rowhead { flex: none; width: 50px; font-size: 12px; line-height: 1.25; padding-right: 5px; border-right: 1px solid currentColor; white-space: nowrap; }
+  .cal-rowhead { flex: none; width: calc(50px * var(--text-ui-scale, 1)); font-size: calc(12px * var(--text-ui-scale, 1)); line-height: 1.25; padding-right: 5px; border-right: 1px solid currentColor; white-space: nowrap; }
   .cal-rowhead--today { font-weight: 800; border-right-width: 4px; }
-  .cal-rowhead small { display: block; font-size: 10px; font-weight: 400; }
+  .cal-rowhead small { display: block; font-size: calc(10px * var(--text-ui-scale, 1)); font-weight: 400; }
   .cal-rowbody { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 8px; align-items: flex-start; overflow: hidden; }
-  .cal--rows .cal-act { flex: 1 0 88px; max-width: 140px; }
+  .cal--rows .cal-act { flex: 1 0 calc(88px * var(--text-ui-scale, 1)); max-width: calc(140px * var(--text-ui-scale, 1)); }
 
-  .cal--list .cal-rowhead { width: 72px; }
+  .cal--list .cal-rowhead { width: calc(72px * var(--text-ui-scale, 1)); }
   .cal--list .cal-rowbody { flex-direction: column; gap: 3px; align-items: stretch; }
   .cal-item  { flex: none; display: flex; flex-direction: row; align-items: center; gap: 5px; min-width: 0; }
-  .cal-item .cal-name { font-size: 12px; }
-  .cal-empty { font-size: 11px; opacity: 0.6; }
+  .cal-item .cal-name { font-size: calc(12px * var(--text-ui-scale, 1)); }
+  .cal-empty { font-size: calc(11px * var(--text-ui-scale, 1)); }
 
   /* ---- activity card ---- */
   .cal-act   { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .cal-line  { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
-  .cal-name  { font-size: 11px; font-weight: 600; line-height: 1.2; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cal-dur   { font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cal-more  { flex: none; font-size: 10px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
+  .cal-name  { font-size: calc(11px * var(--text-ui-scale, 1)); font-weight: 600; line-height: 1.2; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cal-dur   { font-size: calc(11px * var(--text-ui-scale, 1)); line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cal-more  { flex: none; font-size: calc(10px * var(--text-ui-scale, 1)); line-height: 1.2; font-weight: 600; white-space: nowrap; }
 
   /* skyline (SVG drawn by the script) */
   .sky       { height: var(--sky-h, 28px); margin-top: 2px; }
@@ -280,6 +282,10 @@
     return Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate());
   }
 
+  // ids of planned events that a completed activity is paired with (Activity.paired_event_id === Event.id)
+  var pairedIds = {};
+  CAL.completed.forEach(function (a) { if (a.paired_event_id != null) pairedIds[a.paired_event_id] = true; });
+
   // completed activities first, then planned; both only when they start on this date
   function itemsFor(key) {
     var out = [];
@@ -288,7 +294,8 @@
       if (on(a)) out.push({ done: true, name: a.name, type: a.type, secs: a.elapsed_time, bytes: a.skyline_chart_bytes });
     });
     CAL.planned.forEach(function (a) {
-      if (on(a)) out.push({ done: false, name: a.name, type: a.type, secs: a.moving_time, doc: a.workout_doc });
+      // a planned workout that has been completed is already shown above as the completed activity
+      if (on(a) && !pairedIds[a.id]) out.push({ done: false, name: a.name, type: a.type, secs: a.moving_time, doc: a.workout_doc });
     });
     return out;
   }
@@ -401,7 +408,7 @@
           line.appendChild(el("span", "cal-name", it.name || ""));
           body.appendChild(line);
         });
-        if (!r.d.items.length) body.appendChild(el("div", "cal-empty", "No activities"));
+        if (!r.d.items.length) body.appendChild(el("div", "cal-empty text--gray-35", "No activities"));
         row.appendChild(head);
         row.appendChild(body);
         root.appendChild(row);
@@ -555,4 +562,4 @@
     });
   }
 </script>
-{% endif %}
+{% endif %}

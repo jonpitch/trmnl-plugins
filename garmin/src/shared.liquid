@@ -20,6 +20,9 @@
   ---------------------------------------------------------------
 {% endcomment %}
 
+{% comment %} Unique id for the chart element, shared by every variant. {% endcomment %}
+{% assign chart_id = "metric-chart" | append_random %}
+
 {% comment %} ---- error state: the serverless code returns `api_error` when a request fails ---- {% endcomment %}
 {% assign api_failed = false %}
 {% if api_error %}{% assign api_failed = true %}{% endif %}
@@ -448,4 +451,4 @@
     });
   }
 </script>
-{% endunless %}
+{% endunless %}
