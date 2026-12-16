@@ -9,22 +9,8 @@ RSpec.describe 'Garmin Metric Trends' do
   let(:mocks) { GarminFixtures.mocks }
   let(:custom_fields) { { 'garmin_personal_api_key' => 'test-key' } }
 
-  # trmnlp's own checks (every view on every device, API failures, every select option, dark mode).
-  # The cases in KNOWN_ISSUES fail today and are marked pending: they show in the output, the suite stays green,
-  # and RSpec fails the case as soon as it starts passing, which is the cue to delete its line here.
-  KNOWN_ISSUES = {
-    /half_horizontal view on og_plus portrait/ => 'OG portrait: a value and "Avg respiration" are cut by their boxes',
-    /half_vertical view on og_plus portrait/ => 'OG portrait: a value is cut by its box',
-    /keeps the .* view's content in dark mode/ => 'the Garmin logo in the title bar is a fixed black image in dark mode'
-  }.freeze
-
-  describe 'publishable recipe' do
-    before do |example|
-      KNOWN_ISSUES.each { |pattern, why| pending(why) if example.description.match?(pattern) }
-    end
-
-    it_behaves_like 'a publishable recipe'
-  end
+  # trmnlp's own checks: every view on every device, API failures, every select option, dark mode.
+  it_behaves_like 'a publishable recipe'
 
   def draw(view, device: 'og_plus', **fields)
     trmnl.render(view:, device:, now:, mocks:, custom_fields: custom_fields.merge(fields.transform_keys(&:to_s)))

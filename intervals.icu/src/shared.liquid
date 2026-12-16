@@ -36,6 +36,8 @@
   .cal-col + .cal-col { border-left: 1px dotted currentColor; padding-left: 5px; }
   .cal-head { padding-bottom: 3px; border-bottom: 1px solid currentColor; white-space: nowrap; }
   .cal-head--today { font-weight: 800; border-bottom: 4px solid currentColor; }
+  .cal--narrow { column-gap: 3px; }
+  .cal--narrow .cal-col + .cal-col { padding-left: 3px; }
 
   /* ---- rows (half vertical) and today/tomorrow rows (quadrant) ---- */
   /* each row shares the header column of #cal (subgrid), so every day header is as wide as the widest one */
@@ -335,10 +337,14 @@
     return "ci-pulse";
   }
 
+  // narrow day columns (seven across a portrait half screen) drop the space in "1h 15m" and stack the day heading
+  var compact = false;
+
   function fmtDur(secs) {
     secs = +secs || 0;
     var h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60);
-    return h > 0 ? h + "h" + (m > 0 ? " " + m + "m" : "") : m + "m";
+    var gap = compact ? "" : " ";
+    return h > 0 ? h + "h" + (m > 0 ? gap + m + "m" : "") : m + "m";
   }
 
   // line 1: icon + name, line 2: status + duration, then the skyline when there is one
@@ -376,6 +382,8 @@
       more.textContent = "+" + hidden + " more";
       if (!over()) break;
     }
+    // still too wide with one item left: the short form always fits
+    if (over()) more.textContent = "+" + hidden;
   }
 
   function weekRange(days) {
@@ -420,6 +428,8 @@
       return;
     }
 
+    compact = o.mode === "cols" && root.clientWidth / 7 < 70;
+    if (compact) root.className += " cal--narrow";
     var withSky = o.sky !== false;
     week.forEach(function (d) {
       if (o.mode === "rows") {
@@ -432,7 +442,13 @@
         fit(body, ".cal-act", "x");
       } else {
         var col = el("div", "cal-col");
-        col.appendChild(el("div", "cal-head title title--small lg:title--base" + (d.today ? " cal-head--today" : ""), d.label));
+        var head = el("div", "cal-head title title--small lg:title--base" + (d.today ? " cal-head--today" : ""));
+        if (compact) {
+          var parts = d.label.split(" ");
+          head.appendChild(el("div", null, parts[0]));
+          head.appendChild(el("div", null, parts.slice(1).join(" ")));
+        } else head.textContent = d.label;
+        col.appendChild(head);
         d.items.forEach(function (it) { col.appendChild(card(it, withSky)); });
         root.appendChild(col);
         fit(col, ".cal-act", "y");

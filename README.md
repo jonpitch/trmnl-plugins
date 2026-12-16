@@ -21,7 +21,7 @@ trmnlp test -d intervals.icu
 each plugin has a `tests/` folder:
 
 - every API request is mocked (`tests/support/fixtures.rb`) and the clock is fixed, so the screens are the same on every run.
-- `trmnlp`'s own "publishable recipe" checks run on every view and device. cases that fail today are listed under `KNOWN_ISSUES` in the spec and marked pending. once one is fixed, rspec fails it until its line is removed.
+- `trmnlp`'s own "publishable recipe" checks run on every view and device: text cut off by its box, dark mode, API failures, and every select option.
 - each screen is captured as a png in `tests/snapshots/linux/` and compared pixel for pixel. these are the images shown below.
 
 after an intended visual change, rewrite the snapshots and commit them:

@@ -9,21 +9,8 @@ RSpec.describe 'Intervals.icu' do
   let(:mocks) { IntervalsFixtures.mocks }
   let(:custom_fields) { { 'intervals_athlete_id' => 'i123456', 'intervals_api_key' => 'test-key' } }
 
-  # trmnlp's own checks (every view on every device, API failures, every select option, dark mode).
-  # The cases in KNOWN_ISSUES fail today and are marked pending: they show in the output, the suite stays green,
-  # and RSpec fails the case as soon as it starts passing, which is the cue to delete its line here.
-  KNOWN_ISSUES = {
-    /half_horizontal view on og_plus portrait/ => 'OG portrait: day headings and durations are cut by their columns',
-    /half_vertical view on og_plus portrait/ => 'OG portrait: "+N more" is cut by its row'
-  }.freeze
-
-  describe 'publishable recipe' do
-    before do |example|
-      KNOWN_ISSUES.each { |pattern, why| pending(why) if example.description.match?(pattern) }
-    end
-
-    it_behaves_like 'a publishable recipe'
-  end
+  # trmnlp's own checks: every view on every device, API failures, every select option, dark mode.
+  it_behaves_like 'a publishable recipe'
 
   VIEWS = %w[full half_horizontal half_vertical quadrant].freeze
 

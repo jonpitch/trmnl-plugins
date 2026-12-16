@@ -29,6 +29,7 @@
   .hh-facts .mx-fact { gap: 6px; }
   .hh-facts .mx-fact--wide { grid-column: 1 / -1; }
   .hh-wide   { display: none; }
+  .screen--portrait .hh-facts .gi { display: none; }   /* 480px wide: the icons would squeeze the values and labels */
 
   /* large screens (X): more room, so use it. Larger metrics, plus the time-range row. */
   @media (min-width: 1000px) {
@@ -50,7 +51,7 @@
         <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="value value--large value--tnums">{{ hero_value }}</span>
+          <span class="value value--large portrait:value--base value--tnums">{{ hero_value }}</span>
           <span class="label">{{ hero_label }}</span>
         </div>
       </div>
