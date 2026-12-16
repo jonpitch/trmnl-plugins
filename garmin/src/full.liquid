@@ -18,10 +18,24 @@
   .mx-stages    { flex: 40 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   .mx-chart-wrap { flex: 60 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
   #{{ chart_id }} { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+
+  /* X: the hero lines up with the top of the stages instead of floating in the middle of its column */
+  @media (min-width: 1000px) { .mx-hero { justify-content: flex-start; } }
+
+  /* X in portrait: hero beside the stages, the facts across the middle, the chart across the bottom; the rest of the height is white space between the rows */
+  @media (min-width: 1000px) {
+    .screen--portrait .layout.mx-layout { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 45%; gap: 24px 20px; align-items: stretch; align-content: space-between; }
+    .screen--portrait .mx-layout .mx-col { display: contents; }
+    .screen--portrait .mx-hero       { grid-area: 1 / 1; }
+    .screen--portrait .mx-stages     { grid-area: 1 / 2; }
+    .screen--portrait .mx-facts      { grid-area: 2 / 1 / 3 / 3; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; }
+    .screen--portrait .mx-fact--wide { margin-bottom: 0; }
+    .screen--portrait .mx-chart-wrap { grid-area: 3 / 1 / 4 / 3; }
+  }
 </style>
 
 {% if has_data %}
-<div class="layout layout--row layout--stretch" style="gap: 20px;">
+<div class="layout layout--row layout--stretch mx-layout" style="gap: 20px;">
 
   <!-- LEFT COLUMN -->
   <div class="mx-col">
@@ -63,7 +77,7 @@
         <div class="item">
           <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
           <div class="content">
-            <span class="value value--tnums">{{ value }}</span>
+            {% assign stage_len = value | size %}<span class="value {% if stage_len > 6 %}lg:portrait:value--small{% endif %} value--tnums">{{ value }}</span>
             <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
           </div>
         </div>
@@ -82,10 +96,7 @@
   <div class="layout"><span class="label">No data</span></div>
 {% endif %}
 
-<div class="title_bar">
-  <img class="image" src="https://static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/mdpi/gc-app-tile_@120.png" />
-  <span class="title">{{ trmnl.plugin_settings.instance_name }}</span>
-</div>
+{{ title_bar }}
 
 <script type="text/javascript">
   onReady(function () {

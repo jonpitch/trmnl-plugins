@@ -12,8 +12,8 @@ RSpec.describe 'Garmin Metric Trends' do
   # trmnlp's own checks: every view on every device, API failures, every select option, dark mode.
   it_behaves_like 'a publishable recipe'
 
-  def draw(view, device: 'og_plus', **fields)
-    trmnl.render(view:, device:, now:, mocks:, custom_fields: custom_fields.merge(fields.transform_keys(&:to_s)))
+  def draw(view, device: 'og_plus', orientation: :landscape, **fields)
+    trmnl.render(view:, device:, orientation:, now:, mocks:, custom_fields: custom_fields.merge(fields.transform_keys(&:to_s)))
   end
 
   def slug(*parts) = parts.join('-').downcase.gsub(/[^a-z0-9]+/, '-')
@@ -50,11 +50,49 @@ RSpec.describe 'Garmin Metric Trends' do
 
   describe 'data' do
     it "shows yesterday's sleep score" do
-      expect(draw('full', metric: 'Sleep')).to have_text('Dec 15 Sleep Score')
+      screen = draw('full', metric: 'Sleep')
+      expect(screen).to have_text('Sleep Score')
+      expect(screen).to have_text('Dec 15')
     end
 
     it 'shows stress durations as hours and minutes' do
       expect(draw('full', metric: 'Stress')).to have_text('Stress Duration')
+    end
+  end
+
+  # The X in portrait is the tightest screen for numbers: values must stay on one line and whole.
+  describe 'on the X in portrait, with a long stress duration' do
+    let(:mocks) do
+      days = GarminFixtures.summary_days.map do |day|
+        day.merge('stress' => day['stress'].merge('restDurationInMillis' => (10 * 3600 + 10 * 60) * 1000))
+      end
+      GarminFixtures.mocks(summaries: { json: { 'data' => days } })
+    end
+
+    def draw_portrait(view, **fields) = draw(view, device: 'v2', orientation: :portrait, metric: 'Stress', **fields)
+
+    %w[full half_horizontal half_vertical].each do |view|
+      it "draws the #{view} view" do
+        screen = draw_portrait(view)
+        expect(screen).to have_text('10h 10m').and(have_no_cut_text).and(have_no_overlapping_text)
+        expect(screen).to match_snapshot(slug('garmin', 'stress', view, 'x', 'portrait'))
+      end
+    end
+
+    %w[full half_horizontal].each do |view|
+      it "draws the #{view} view with a wide first fact (Sleep)" do
+        screen = draw(view, device: 'v2', orientation: :portrait, metric: 'Sleep')
+        expect(screen).to have_no_cut_text.and(have_no_overlapping_text)
+        expect(screen).to match_snapshot(slug('garmin', 'sleep', view, 'x', 'portrait'))
+      end
+    end
+
+    QUADRANTS.each do |quadrant|
+      it "draws the #{quadrant} quadrant" do
+        screen = draw_portrait('quadrant', quadrant:)
+        expect(screen).to have_no_cut_text.and(have_no_overlapping_text)
+        expect(screen).to match_snapshot(slug('garmin', 'stress', 'quadrant', quadrant, 'x', 'portrait'))
+      end
     end
   end
 

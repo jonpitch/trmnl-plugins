@@ -32,7 +32,6 @@
 {% assign quadrant_view = trmnl.plugin_settings.custom_fields_values.quadrant | default: "hero" %}
 
 {% comment %} ---- title bar shared by the compact variants ---- {% endcomment %}
-{% capture title_bar %}<div class="title_bar"><img class="image" src="https://static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/mdpi/gc-app-tile_@120.png" /><span class="title">{{ trmnl.plugin_settings.instance_name }}</span></div>{% endcapture %}
 
 {% unless api_failed %}
 {% comment %} ---- settings ---- {% endcomment %}
@@ -123,7 +122,8 @@
     {% assign has_data = hrv_last %}
     {% assign chart_src = hrv %}
     {% assign hero_value = hrv_night %}
-    {% assign hero_label = hrv_last.calendarDate | date: "%b %-d" | append: " Overnight HRV (ms)" %}
+    {% assign hero_date = hrv_last.calendarDate | date: "%b %-d" %}
+    {% assign hero_label = "Overnight HRV (ms)" %}
     {% assign series_name = "Overnight HRV" %}
     {% assign short_name = "HRV vs balanced range" %}
     {% capture fact_icons %}gi-heart|gi-wind|gi-pulse|gi-bolt|gi-moon|gi-clock{% endcapture %}
@@ -138,7 +138,8 @@
     {% assign has_data = sum_last %}
     {% assign chart_src = summaries %}
     {% assign hero_value = stress_avg %}
-    {% assign hero_label = sum_last.calendarDate | date: "%b %-d" | append: " Avg Stress" %}
+    {% assign hero_date = sum_last.calendarDate | date: "%b %-d" %}
+    {% assign hero_label = "Avg Stress" %}
     {% assign series_name = "Avg stress" %}
     {% assign short_name = "Stress" %}
     {% capture fact_icons %}gi-heart|gi-wind|gi-pulse|gi-pulse|gi-bolt|gi-moon{% endcapture %}
@@ -160,7 +161,8 @@
     {% assign has_data = sum_last %}
     {% assign chart_src = summaries %}
     {% assign hero_value = bb_max %}
-    {% assign hero_label = sum_last.calendarDate | date: "%b %-d" | append: " Body Battery High" %}
+    {% assign hero_date = sum_last.calendarDate | date: "%b %-d" %}
+    {% assign hero_label = "Body Battery High" %}
     {% assign series_name = "Body battery high" %}
     {% assign short_name = "Body Battery low to high" %}
     {% capture fact_icons %}gi-heart|gi-wind|gi-pulse|gi-moon|gi-clock|gi-bolt{% endcapture %}
@@ -177,7 +179,8 @@
     {% assign has_data = sleep_last %}
     {% assign chart_src = sleep %}
     {% assign hero_value = sleep_score %}
-    {% assign hero_label = sleep_last.calendarDate | date: "%b %-d" | append: " Sleep Score" %}
+    {% assign hero_date = sleep_last.calendarDate | date: "%b %-d" %}
+    {% assign hero_label = "Sleep Score" %}
     {% assign series_name = "Sleep score" %}
     {% assign short_name = "Sleep" %}
     {% assign fact_wide = true %}
@@ -196,6 +199,9 @@
 {% assign fact_values = fact_values | split: "|" %}
 {% assign fact_labels = fact_labels | split: "|" %}
 {% assign stage_shades = stage_shades_raw | split: "|" %}
+
+{% comment %} ---- title bar (date on the right), printed by every variant ---- {% endcomment %}
+{% capture title_bar %}<div class="title_bar"><img class="image" src="https://static.garmincdn.com/com.garmin.connect/content/images/developer/gc-app-tile/mdpi/gc-app-tile_@120.png" /><span class="title">{{ trmnl.plugin_settings.instance_name }}</span>{% if hero_date != blank %}<span class="instance">{{ hero_date }}</span>{% endif %}</div>{% endcapture %}
 
 {% comment %} ---- duration stages: h/m text and share of the total ---- {% endcomment %}
 {% if stage_mode == "duration" %}
@@ -450,6 +456,16 @@
           }
         }));
       });
+      // the container can settle after the first paint (fonts, fitted rows): follow its height
+      var node = document.getElementById(el);
+      if (fill && node && window.ResizeObserver) {
+        new ResizeObserver(function () {
+          var chart = Highcharts.charts.filter(function (c) { return c && c.renderTo === node; })[0];
+          if (chart && node.clientHeight > 60 && Math.abs(chart.chartHeight - node.clientHeight) > 2) {
+            chart.setSize(null, node.clientHeight, false);
+          }
+        }).observe(node);
+      }
     });
   }
 </script>
