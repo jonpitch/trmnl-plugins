@@ -20,6 +20,9 @@
   ---------------------------------------------------------------
 {% endcomment %}
 
+{% comment %} Unique id for the chart element, shared by every variant. {% endcomment %}
+{% assign chart_id = "metric-chart" | append_random %}
+
 {% comment %} ---- error state: the serverless code returns `api_error` when a request fails ---- {% endcomment %}
 {% assign api_failed = false %}
 {% if api_error %}{% assign api_failed = true %}{% endif %}
@@ -212,6 +215,8 @@
 
 <style>
   /* ---- icon fact rows ---- */
+  /* the Garmin tile is a fixed black image: flip it so it stays visible on the dark mode background */
+  .screen--dark-mode .title_bar .image { filter: invert(1); }
   .mx-fact      { display: flex; flex-direction: row; align-items: center; gap: 12px; min-width: 0; }
   .mx-fact-text { display: flex; flex-direction: column; min-width: 0; }
 
@@ -448,4 +453,4 @@
     });
   }
 </script>
-{% endunless %}
+{% endunless %}

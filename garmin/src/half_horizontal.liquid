@@ -12,7 +12,7 @@
   .hh-col    { min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .hh-left   { flex: 56 1 0; justify-content: space-between; gap: 8px; }
   .hh-right  { flex: 44 1 0; gap: 4px; }
-  #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+  #{{ chart_id }} { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
 
   /* top row: hero | stages (2x2) */
   .hh-top    { flex: none; display: flex; flex-direction: row; align-items: stretch; gap: 14px; }
@@ -22,16 +22,14 @@
   .hh-hero .content { display: flex; flex-direction: column; justify-content: center; }
   .hh-stages { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .hh-stage-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
-  .hh-stage-grid .value { font-size: 20px; line-height: 1.1; }
 
   /* bottom row: metrics, three per row, compact */
   .hh-facts  { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
   .hh-facts .gi { width: 20px; height: 20px; }
   .hh-facts .mx-fact { gap: 6px; }
   .hh-facts .mx-fact--wide { grid-column: 1 / -1; }
-  .hh-facts .value { font-size: 14px; line-height: 1.1; }
-  .hh-facts .mx-fact-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hh-wide   { display: none; }
+  .screen--portrait .hh-facts .gi { display: none; }   /* 480px wide: the icons would squeeze the values and labels */
 
   /* large screens (X): more room, so use it. Larger metrics, plus the time-range row. */
   @media (min-width: 1000px) {
@@ -40,8 +38,6 @@
     .hh-facts  { gap: 14px 12px; }
     .hh-facts .gi { width: 30px; height: 30px; }
     .hh-facts .mx-fact { gap: 10px; }
-    .hh-facts .value { font-size: 22px; }
-    .hh-stage-grid .value { font-size: 26px; }
   }
 </style>
 
@@ -55,7 +51,7 @@
         <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="value value--large value--tnums">{{ hero_value }}</span>
+          <span class="value value--large portrait:value--base value--tnums">{{ hero_value }}</span>
           <span class="label">{{ hero_label }}</span>
         </div>
       </div>
@@ -67,7 +63,7 @@
         <div class="item">
           <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
           <div class="content">
-            <span class="value  value--tnums">{{ value }}</span>
+            <span class="value value--xsmall lg:landscape:value--base value--tnums">{{ value }}</span>
             <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
           </div>
         </div>
@@ -81,7 +77,7 @@
       <div class="mx-fact mx-fact--wide hh-wide">
         <span class="gi {{ fact_icons[0] }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--small value--tnums">{{ fact_values[0] }}</span>
+          <span class="value value--xxsmall lg:landscape:value--small value--tnums">{{ fact_values[0] }}</span>
           <span class="label label--small">{{ fact_labels[0] }}</span>
         </div>
       </div>
@@ -91,7 +87,7 @@
       <div class="mx-fact hh-fact">
         <span class="gi {{ icon }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+          <span class="value value--xxsmall lg:landscape:value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
           <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
         </div>
       </div>
@@ -102,7 +98,7 @@
 
   <div class="hh-col hh-right">
     <span class="label">{{ history_label }}</span>
-    <div id="metric-chart"></div>
+    <div id="{{ chart_id }}"></div>
   </div>
 
 </div>
@@ -116,9 +112,9 @@
 <script type="text/javascript">
   onReady(function () {
     initStageShades("metric-stages");
-    renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+    renderHistoryChart("{{ chart_id }}", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
     fitFacts("hh-left", ".hh-fact", 3);
   });
 </script>
 {% endif %}
-{% endif %}
+{% endif %}

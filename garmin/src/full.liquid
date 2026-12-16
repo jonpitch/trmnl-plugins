@@ -17,7 +17,7 @@
   .mx-fact--wide { grid-column: 1 / -1; margin-bottom: 24px; }   /* extra space after a full-width first row */
   .mx-stages    { flex: 40 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   .mx-chart-wrap { flex: 60 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
-  #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+  #{{ chart_id }} { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
 </style>
 
 {% if has_data %}
@@ -43,8 +43,8 @@
       <div class="mx-fact{% if forloop.first and fact_wide %} mx-fact--wide{% endif %}">
         <span class="gi {{ icon }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
-          <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+          <span class="value value--small lg:value--base lg:portrait:value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+          <span class="label label--small lg:label--base">{{ fact_labels[forloop.index0] }}</span>
         </div>
       </div>
       {% endfor %}
@@ -74,7 +74,7 @@
     <!-- Bottom: history chart -->
     <div class="mx-chart-wrap">
       <span class="label">{{ history_label }}</span>
-      <div id="metric-chart"></div>
+      <div id="{{ chart_id }}"></div>
     </div>
   </div>
 </div>
@@ -90,7 +90,7 @@
 <script type="text/javascript">
   onReady(function () {
     initStageShades("metric-stages");
-    renderHistoryChart("metric-chart", { fill: true });
+    renderHistoryChart("{{ chart_id }}", { fill: true });
   });
 </script>
-{% endif %}
+{% endif %}

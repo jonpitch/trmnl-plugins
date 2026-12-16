@@ -14,6 +14,12 @@ id: 562607
 oauth_enabled: 'false'
 oauth_pkce_enabled: 'no'
 custom_fields:
+- keyname: author_bio
+  field_type: author_bio
+  name: About This Plugin
+  category: personal,analytics
+  github_url: https://github.com/jonpitch/trmnl-plugins
+  email_address: 3340p0nt@mail.pitcherella.com
 - keyname: garmin_personal_api_key
   field_type: string
   name: Garmin Personal API Key

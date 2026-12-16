@@ -17,7 +17,7 @@
   .hv-hero-facts .mx-fact-text > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .hv-stages { flex: none; display: flex; flex-direction: column; gap: 8px; }
   .hv-chart  { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
-  #metric-chart { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+  #{{ chart_id }} { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
 </style>
 
 <div class="layout layout--col layout--stretch">
@@ -28,7 +28,7 @@
         <div class="item">
           <div class="meta"></div>
           <div class="content">
-            <span class="value value--xxlarge value--tnums">{{ hero_value }}</span>
+            <span class="value {% assign hero_len = hero_value | append: "" | size %}{% if hero_len > 2 %}value--xlarge{% else %}value--xxlarge portrait:value--large{% endif %} value--tnums">{{ hero_value }}</span>
             <span class="label">{{ hero_label }}</span>
           </div>
         </div>
@@ -58,7 +58,7 @@
         <div class="item">
           <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
           <div class="content">
-            <span class="value  value--tnums">{{ value }}</span>
+            <span class="value value--small lg:value--base value--tnums">{{ value }}</span>
             <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
           </div>
         </div>
@@ -68,7 +68,7 @@
 
     <div class="hv-chart">
       <span class="label">{{ history_label }}</span>
-      <div id="metric-chart"></div>
+      <div id="{{ chart_id }}"></div>
     </div>
 
   </div>
@@ -83,8 +83,8 @@
 <script type="text/javascript">
   onReady(function () {
     initStageShades("metric-stages");
-    renderHistoryChart("metric-chart", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
+    renderHistoryChart("{{ chart_id }}", { fill: true, lineWidth: 3, xTick: 100, xLabelY: 20, spacing: [6, 8, 4, 8] });
   });
 </script>
 {% endif %}
-{% endif %}
+{% endif %}

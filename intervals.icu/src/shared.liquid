@@ -9,13 +9,15 @@
   Also defines `title_bar`, which every variant prints.
 
   Data
-    IDX_0.data  planned:   name, type, moving_time, workout_doc, start_date_local
-    IDX_1.data  completed: name, type, elapsed_time, start_date_local, skyline_chart_bytes
+    IDX_0.data  planned:   id, name, type, moving_time, workout_doc, start_date_local
+    IDX_1.data  completed: name, type, elapsed_time, start_date_local, skyline_chart_bytes, paired_event_id
     IDX_2       fitness: [{ id, atl, ctl }, ...] (the array itself, or an object with a `data` array)
   ---------------------------------------------------------------
 {% endcomment %}
 {% assign display_mode = trmnl.plugin_settings.custom_fields_values.display | default: "fitness" %}
 {% comment %} Plugin logo for the title bar. Set to "" to reserve an empty space instead. {% endcomment %}
+{% comment %} Unique id for the fitness chart element, shared by every variant. {% endcomment %}
+{% assign chart_id = "fitness-chart" | append_random %}
 {% assign logo_url = "https://intervals.icu/logo-120.png" %}
 
 {% comment %} Title bar shared by every variant. The week range is only shown for the calendar. {% endcomment %}
@@ -23,42 +25,40 @@
 
 {% if display_mode == "calendar" %}
 <style>
-  /* monospace throughout */
-  .layout, .title_bar, .title_bar * { font-family: ui-monospace, "SF Mono", Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace !important; }
-
   /* calendar container: the variant picks the mode class (cal--cols, cal--rows, cal--list) */
   #cal { flex: 1 1 0; min-width: 0; min-height: 0; align-self: stretch; display: grid; }
   .cal--cols { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 0 6px; --sky-h: 28px; }
-  .cal--rows { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(7, minmax(0, 1fr)); --sky-h: 16px; }
-  .cal--list { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .cal--rows { grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: repeat(7, minmax(0, 1fr)); --sky-h: 16px; }
+  .cal--list { grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 
   /* ---- columns (full, half horizontal) ---- */
   .cal-col  { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
   .cal-col + .cal-col { border-left: 1px dotted currentColor; padding-left: 5px; }
-  .cal-head { font-size: 12px; line-height: 1.2; padding-bottom: 3px; border-bottom: 1px solid currentColor; white-space: nowrap; }
+  .cal-head { padding-bottom: 3px; border-bottom: 1px solid currentColor; white-space: nowrap; }
   .cal-head--today { font-weight: 800; border-bottom: 4px solid currentColor; }
+  .cal--narrow { column-gap: 3px; }
+  .cal--narrow .cal-col + .cal-col { padding-left: 3px; }
 
   /* ---- rows (half vertical) and today/tomorrow rows (quadrant) ---- */
-  .cal-row { min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 6px; overflow: hidden; padding: 3px 0; }
+  /* each row shares the header column of #cal (subgrid), so every day header is as wide as the widest one */
+  .cal-row { grid-column: 1 / -1; min-width: 0; min-height: 0; display: grid; grid-template-columns: subgrid; column-gap: 6px; overflow: hidden; padding: 3px 0; }
   .cal-row + .cal-row { border-top: 1px dotted currentColor; }
-  .cal-rowhead { flex: none; width: 50px; font-size: 12px; line-height: 1.25; padding-right: 5px; border-right: 1px solid currentColor; white-space: nowrap; }
+  .cal-rowhead { min-width: 50px; padding-right: 5px; border-right: 1px solid currentColor; white-space: nowrap; }
   .cal-rowhead--today { font-weight: 800; border-right-width: 4px; }
-  .cal-rowhead small { display: block; font-size: 10px; font-weight: 400; }
-  .cal-rowbody { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 8px; align-items: flex-start; overflow: hidden; }
+  .cal-rowhead small { display: block; font-weight: 400; }
+  .cal-rowbody { min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 8px; align-items: flex-start; overflow: hidden; }
   .cal--rows .cal-act { flex: 1 0 88px; max-width: 140px; }
 
-  .cal--list .cal-rowhead { width: 72px; }
+  .cal--list .cal-rowhead { min-width: 72px; }
   .cal--list .cal-rowbody { flex-direction: column; gap: 3px; align-items: stretch; }
   .cal-item  { flex: none; display: flex; flex-direction: row; align-items: center; gap: 5px; min-width: 0; }
-  .cal-item .cal-name { font-size: 12px; }
-  .cal-empty { font-size: 11px; opacity: 0.6; }
 
   /* ---- activity card ---- */
   .cal-act   { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .cal-line  { display: flex; flex-direction: row; align-items: center; gap: 4px; min-width: 0; }
-  .cal-name  { font-size: 11px; font-weight: 600; line-height: 1.2; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .cal-dur   { font-size: 11px; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .cal-more  { flex: none; font-size: 10px; line-height: 1.2; font-weight: 600; white-space: nowrap; }
+  .cal-name  { font-weight: 600; min-width: 0; flex: 1 1 auto; }
+  .cal-dur   { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cal-more  { flex: none; font-weight: 600; white-space: nowrap; }
 
   /* skyline (SVG drawn by the script) */
   .sky       { height: var(--sky-h, 28px); margin-top: 2px; }
@@ -280,6 +280,10 @@
     return Date.UTC(l.getUTCFullYear(), l.getUTCMonth(), l.getUTCDate());
   }
 
+  // ids of planned events that a completed activity is paired with (Activity.paired_event_id === Event.id)
+  var pairedIds = {};
+  CAL.completed.forEach(function (a) { if (a.paired_event_id != null) pairedIds[a.paired_event_id] = true; });
+
   // completed activities first, then planned; both only when they start on this date
   function itemsFor(key) {
     var out = [];
@@ -288,7 +292,8 @@
       if (on(a)) out.push({ done: true, name: a.name, type: a.type, secs: a.elapsed_time, bytes: a.skyline_chart_bytes });
     });
     CAL.planned.forEach(function (a) {
-      if (on(a)) out.push({ done: false, name: a.name, type: a.type, secs: a.moving_time, doc: a.workout_doc });
+      // a planned workout that has been completed is already shown above as the completed activity
+      if (on(a) && !pairedIds[a.id]) out.push({ done: false, name: a.name, type: a.type, secs: a.moving_time, doc: a.workout_doc });
     });
     return out;
   }
@@ -316,6 +321,13 @@
     return e;
   }
 
+  // activity name: framework label sizes, clamped to one line (keeps the ellipsis on long names)
+  function nameEl(name) {
+    var e = el("span", "cal-name label label--small lg:label--large", name || "");
+    e.setAttribute("data-clamp", "1");
+    return e;
+  }
+
   function iconFor(t) {
     t = String(t || "");
     if (/Ride|Bike|Cycl/.test(t)) return "ci-bike";
@@ -325,10 +337,14 @@
     return "ci-pulse";
   }
 
+  // narrow day columns (seven across a portrait half screen) drop the space in "1h 15m" and stack the day heading
+  var compact = false;
+
   function fmtDur(secs) {
     secs = +secs || 0;
     var h = Math.floor(secs / 3600), m = Math.floor(secs % 3600 / 60);
-    return h > 0 ? h + "h" + (m > 0 ? " " + m + "m" : "") : m + "m";
+    var gap = compact ? "" : " ";
+    return h > 0 ? h + "h" + (m > 0 ? gap + m + "m" : "") : m + "m";
   }
 
   // line 1: icon + name, line 2: status + duration, then the skyline when there is one
@@ -336,11 +352,11 @@
     var c = el("div", "cal-act");
     var l1 = el("div", "cal-line");
     l1.appendChild(el("span", "ci " + iconFor(it.type)));
-    l1.appendChild(el("span", "cal-name", it.name || ""));
+    l1.appendChild(nameEl(it.name));
     c.appendChild(l1);
     var l2 = el("div", "cal-line");
     l2.appendChild(el("span", "ci ci-status " + (it.done ? "ci-done" : "ci-todo")));
-    l2.appendChild(el("span", "cal-dur", fmtDur(it.secs)));
+    l2.appendChild(el("span", "cal-dur label label--small lg:label--base", fmtDur(it.secs)));
     c.appendChild(l2);
     if (withSky) {
       var svg = it.done ? (it.bytes ? completedSvg(it.bytes) : "") : (it.doc ? skylineSvg(it.doc) : "");
@@ -357,7 +373,7 @@
       return axis === "x" ? box.scrollWidth > box.clientWidth + 1 : box.scrollHeight > box.clientHeight + 1;
     };
     if (!items.length || !over()) return;
-    var more = el("div", "cal-more");
+    var more = el("div", "cal-more label label--small lg:label--base");
     box.appendChild(more);
     var hidden = 0;
     while (items.length - hidden > 1) {
@@ -366,6 +382,8 @@
       more.textContent = "+" + hidden + " more";
       if (!over()) break;
     }
+    // still too wide with one item left: the short form always fits
+    if (over()) more.textContent = "+" + hidden;
   }
 
   function weekRange(days) {
@@ -392,16 +410,16 @@
       var t = todayMs();
       [{ title: "Today", d: dayAt(t) }, { title: "Tomorrow", d: dayAt(t + DAY_MS) }].forEach(function (r) {
         var row = el("div", "cal-row");
-        var head = el("div", "cal-rowhead" + (r.d.today ? " cal-rowhead--today" : ""), r.title);
-        head.appendChild(el("small", "", r.d.label));
+        var head = el("div", "cal-rowhead title title--small lg:title--base" + (r.d.today ? " cal-rowhead--today" : ""), r.title);
+        head.appendChild(el("small", "label label--small lg:label--base", r.d.label));
         var body = el("div", "cal-rowbody");
         r.d.items.forEach(function (it) {
           var line = el("div", "cal-item");
           line.appendChild(el("span", "ci " + iconFor(it.type)));
-          line.appendChild(el("span", "cal-name", it.name || ""));
+          line.appendChild(nameEl(it.name));
           body.appendChild(line);
         });
-        if (!r.d.items.length) body.appendChild(el("div", "cal-empty", "No activities"));
+        if (!r.d.items.length) body.appendChild(el("div", "cal-empty label label--small lg:label--base text--gray-35", "No activities"));
         row.appendChild(head);
         row.appendChild(body);
         root.appendChild(row);
@@ -410,11 +428,13 @@
       return;
     }
 
+    compact = o.mode === "cols" && root.clientWidth / 7 < 70;
+    if (compact) root.className += " cal--narrow";
     var withSky = o.sky !== false;
     week.forEach(function (d) {
       if (o.mode === "rows") {
         var row = el("div", "cal-row");
-        row.appendChild(el("div", "cal-rowhead" + (d.today ? " cal-rowhead--today" : ""), d.label));
+        row.appendChild(el("div", "cal-rowhead title title--small lg:title--base" + (d.today ? " cal-rowhead--today" : ""), d.label));
         var body = el("div", "cal-rowbody");
         d.items.forEach(function (it) { body.appendChild(card(it, withSky)); });
         row.appendChild(body);
@@ -422,7 +442,13 @@
         fit(body, ".cal-act", "x");
       } else {
         var col = el("div", "cal-col");
-        col.appendChild(el("div", "cal-head" + (d.today ? " cal-head--today" : ""), d.label));
+        var head = el("div", "cal-head title title--small lg:title--base" + (d.today ? " cal-head--today" : ""));
+        if (compact) {
+          var parts = d.label.split(" ");
+          head.appendChild(el("div", null, parts[0]));
+          head.appendChild(el("div", null, parts.slice(1).join(" ")));
+        } else head.textContent = d.label;
+        col.appendChild(head);
         d.items.forEach(function (it) { col.appendChild(card(it, withSky)); });
         root.appendChild(col);
         fit(col, ".cal-act", "y");
@@ -510,7 +536,9 @@
             color: token ? TRMNLCharts.paint(token, { el: el }) : "transparent"
           };
           if ((to - from) * pxPerUnit >= px(20)) {
-            band.label = { text: text, align: "left", verticalAlign: "middle", x: px(6), style: zoneText };
+            // the Optimal band is a dark fill in light mode, so its label is drawn in white
+            var style = (text === "Optimal" && !dark) ? Object.assign({}, zoneText, { color: "#ffffff" }) : zoneText;
+            band.label = { text: text, align: "left", verticalAlign: "middle", x: px(6), style: style };
           }
           return band;
         }
@@ -555,4 +583,4 @@
     });
   }
 </script>
-{% endif %}
+{% endif %}
