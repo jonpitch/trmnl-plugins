@@ -28,7 +28,7 @@
         <div class="item">
           <div class="meta"></div>
           <div class="content">
-            <span class="value value--xxlarge value--tnums">{{ hero_value }}</span>
+            <span class="value {% assign hero_len = hero_value | append: "" | size %}{% if hero_len > 2 %}value--xlarge{% else %}value--xxlarge{% endif %} value--tnums">{{ hero_value }}</span>
             <span class="label">{{ hero_label }}</span>
           </div>
         </div>
@@ -58,7 +58,7 @@
         <div class="item">
           <div class="meta stage-meta" data-shade="{{ stage_shades[forloop.index0] }}"></div>
           <div class="content">
-            <span class="value  value--tnums">{{ value }}</span>
+            <span class="value value--small lg:value--base value--tnums">{{ value }}</span>
             <span class="label label--small">{{ stage_labels[forloop.index0] }}</span>
           </div>
         </div>

@@ -28,8 +28,8 @@
   /* calendar container: the variant picks the mode class (cal--cols, cal--rows, cal--list) */
   #cal { flex: 1 1 0; min-width: 0; min-height: 0; align-self: stretch; display: grid; }
   .cal--cols { grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 0 6px; --sky-h: 28px; }
-  .cal--rows { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(7, minmax(0, 1fr)); --sky-h: 16px; }
-  .cal--list { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .cal--rows { grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: repeat(7, minmax(0, 1fr)); --sky-h: 16px; }
+  .cal--list { grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
 
   /* ---- columns (full, half horizontal) ---- */
   .cal-col  { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
@@ -38,12 +38,13 @@
   .cal-head--today { font-weight: 800; border-bottom: 4px solid currentColor; }
 
   /* ---- rows (half vertical) and today/tomorrow rows (quadrant) ---- */
-  .cal-row { min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 6px; overflow: hidden; padding: 3px 0; }
+  /* each row shares the header column of #cal (subgrid), so every day header is as wide as the widest one */
+  .cal-row { grid-column: 1 / -1; min-width: 0; min-height: 0; display: grid; grid-template-columns: subgrid; column-gap: 6px; overflow: hidden; padding: 3px 0; }
   .cal-row + .cal-row { border-top: 1px dotted currentColor; }
-  .cal-rowhead { flex: none; width: max-content; min-width: 50px; padding-right: 5px; border-right: 1px solid currentColor; white-space: nowrap; }
+  .cal-rowhead { min-width: 50px; padding-right: 5px; border-right: 1px solid currentColor; white-space: nowrap; }
   .cal-rowhead--today { font-weight: 800; border-right-width: 4px; }
   .cal-rowhead small { display: block; font-weight: 400; }
-  .cal-rowbody { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 8px; align-items: flex-start; overflow: hidden; }
+  .cal-rowbody { min-width: 0; min-height: 0; display: flex; flex-direction: row; gap: 8px; align-items: flex-start; overflow: hidden; }
   .cal--rows .cal-act { flex: 1 0 88px; max-width: 140px; }
 
   .cal--list .cal-rowhead { min-width: 72px; }
