@@ -31,6 +31,15 @@ trmnlp test -d garmin --update
 trmnlp test -d intervals.icu --update
 ```
 
+to see a report of all screens created and tests ran:
+
+```bash
+trmnlp test -d garmin --report report
+trmnlp test -d intervals.icu --report report
+```
+
+then open `reports/index.html`
+
 ## screens
 
 more are in each plugin's `tests/snapshots/linux/`.
@@ -53,4 +62,33 @@ more are in each plugin's `tests/snapshots/linux/`.
 
 | calendar, half vertical | calendar, quadrant |
 |---|---|
-| <img src="intervals.icu/tests/snapshots/linux/intervals-calendar-half-vertical-og.png" width="400"> | <img src="intervals.icu/tests/snapshots/linux/intervals-calendar-quadrant-og.png" width="400"> |
+| <img src="intervals.icu/tests/snapshots/linux/intervals-calendar-half_vertical-og.png" width="400"> | <img src="intervals.icu/tests/snapshots/linux/intervals-calendar-quadrant-og.png" width="400"> |
+
+## plugin options
+
+### garmin
+
+- `garmin_personal_api_key` - your Garmin Peronsal API key ([instructions](https://developer.garmin.com/gc-developer-program/personal/personal-api/))
+- `metric` - the metric to display. options are `Sleep`, `HRV`, `Stress`, `Body Battery`
+- `timeframe` - the timeframe shown in the graph. `7 days` or `4 weeks`
+- `quadrant` - in quadrant view, which part of the UI to display
+
+### intervals.icu
+
+- `intervals_athlete_id` - your Intervals.icu athlete ID
+- `intervals_api_key` - your Intervals.icu API key
+- `display` - the information to display. `Calendar` or `Fitness`
+
+## contributing
+
+- fork this repository and build your change. open a PR
+- `trmnlp lint` and `trmnlp test ...` must pass
+    - if you have an intentional UI change, run `trmnlp test --update` to generate new snapshots
+
+changes must adhere to [trmnl best practices](https://trmnl.com/blog/plugin-recipe-publishing-tips) and look good on these screens:
+- OG 1-bit and 2-bit
+- X 1-bit, landscape and portrait
+
+## known issues
+
+the Garmin Connect Personal API can throw 500 errors when requesting tokens from edge locations.
