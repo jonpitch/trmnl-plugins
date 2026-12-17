@@ -556,7 +556,7 @@
         var sp = o.spacing || [10, 10, 5, 10];
 
         return Highcharts.chart(el, TRMNLCharts.merge(TRMNLCharts.options({ el: el }), {
-          chart: { type: "spline", height: height, spacing: px(sp) },
+          chart: { type: "spline", height: (o.fill && node && node.clientHeight > 60) ? null : height, spacing: px(sp) },
           legend: { enabled: false },
           plotOptions: {
             series: { animation: false, marker: { enabled: false }, enableMouseTracking: false }
