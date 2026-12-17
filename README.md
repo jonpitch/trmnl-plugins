@@ -71,6 +71,7 @@ more are in each plugin's `tests/snapshots/linux/`.
 - `garmin_personal_api_key` - your Garmin Peronsal API key ([instructions](https://developer.garmin.com/gc-developer-program/personal/personal-api/))
 - `metric` - the metric to display. options are `Sleep`, `HRV`, `Stress`, `Body Battery`
 - `timeframe` - the timeframe shown in the graph. `7 days` or `4 weeks`
+- `data_freshness` - `fallback` (default) shows sleep and HRV once synced and the last complete day for everything else. `live` also shows today so far for stress and body battery. Anything not synced yet falls back to the previous day
 - `quadrant` - in quadrant view, which part of the UI to display
 
 ### intervals.icu

@@ -16,8 +16,22 @@ async function fetchAll(input) {
   }
 
   const token = await tokenRequest.text();
-  const startDate = new Date(new Date().getTime() - 28 * 86400000).toISOString().slice(0, 10);
-  const endDate = new Date(new Date().getTime() - 1 * 86400000).toISOString().slice(0, 10);
+
+  // Dates are the user's local calendar days. Garmin dates sleep and HRV by the day you wake up, so both are
+  // requested through today. Whatever is not complete yet is dropped below, which makes the screen fall back
+  // to the previous day until Garmin has synced.
+  //   fallback: sleep and HRV through today (once synced), everything else through yesterday
+  //   live:     everything through today, including today's partial stress and body battery
+  const live = input.trmnl.plugin_settings.custom_fields_values.data_freshness === 'live';
+  const offsetSeconds = Number(input.trmnl.user && input.trmnl.user.utc_offset) || 0;
+  const localDay = shiftDays =>
+    new Date(Date.now() + offsetSeconds * 1000 + shiftDays * 86400000).toISOString().slice(0, 10);
+  const today = localDay(0);
+  const startDate = localDay(-28);
+  const endDate = today;
+  const isPresent = v => v !== undefined && v !== null;
+  // today's entry only counts once it has its key value; earlier days are kept as they are
+  const settled = (rows, hasValue) => rows.filter(r => r.calendarDate !== today || hasValue(r));
   const garminHeaders = {
     Authorization: `Bearer ${token}`,
     Accept: 'application/json'
@@ -41,7 +55,7 @@ async function fetchAll(input) {
   }
 
   const sleepData = await sleepSummariesRequest.json();
-  const sleepResult = sleepData.map(s => ({
+  const sleepResult = settled(sleepData, s => isPresent(s.sleepScores && s.sleepScores.overall && s.sleepScores.overall.value)).map(s => ({
     ...pick(s, [
       'calendarDate',
       'sleepTimeSeconds',
@@ -72,7 +86,7 @@ async function fetchAll(input) {
   }
 
   const hrvData = await hrvRequest.json();
-  const hrvResult = hrvData.hrvSummaries.map(h => ({
+  const hrvResult = settled(hrvData.hrvSummaries, h => isPresent(h.lastNightAvg)).map(h => ({
     ...pick(h, ['calendarDate', 'weeklyAvg', 'lastNightAvg', 'lastNight5MinHigh']),
     baseline: pick(h.baseline, ['balancedLow', 'balancedUpper']),
   }));
@@ -89,7 +103,10 @@ async function fetchAll(input) {
   }
 
   const summaryData = await summaryRequest.json();
-  const summaryResult = summaryData.data.map(s => ({
+  const summaryRows = live
+    ? settled(summaryData.data, s => isPresent(s.stress && s.stress.avgLevel))
+    : summaryData.data.filter(s => s.calendarDate < today);
+  const summaryResult = summaryRows.map(s => ({
     calendarDate: s.calendarDate,
     restingHeartRate: pick(s.heartRate, ['restingValue']),
     stress: pick(s.stress, [

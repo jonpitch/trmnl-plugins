@@ -60,6 +60,57 @@ RSpec.describe 'Garmin Metric Trends' do
     end
   end
 
+  # The transform asks for data through today. Sleep and HRV are dated by wake-up day, so they show today once
+  # synced. Stress and body battery show today only in "live" mode. Anything incomplete falls back a day.
+  describe 'data freshness' do
+    TODAY = '2026-12-16'
+
+    def entry(rows, **changes) = rows.last.merge('calendarDate' => TODAY).merge(changes.transform_keys(&:to_s))
+
+    def mocks_with_today(sleep: {}, hrv: {}, summary: {})
+      GarminFixtures.mocks(
+        sleep: { json: GarminFixtures.sleep_days + [entry(GarminFixtures.sleep_days, **sleep)] },
+        hrv: { json: { 'hrvSummaries' => GarminFixtures.hrv_days + [entry(GarminFixtures.hrv_days, **hrv)] } },
+        summaries: { json: { 'data' => GarminFixtures.summary_days + [entry(GarminFixtures.summary_days, **summary)] } }
+      )
+    end
+
+    context 'with everything for today synced' do
+      let(:mocks) { mocks_with_today }
+
+      it 'shows today for sleep and HRV' do
+        expect(draw('full', metric: 'Sleep')).to have_text('Dec 16')
+        expect(draw('full', metric: 'HRV')).to have_text('Dec 16')
+      end
+
+      it 'keeps stress on the last complete day by default' do
+        screen = draw('full', metric: 'Stress')
+        expect(screen).to have_text('Dec 15').and(have_no_text('Dec 16'))
+      end
+
+      it 'shows today for stress and body battery when live' do
+        expect(draw('full', metric: 'Stress', data_freshness: 'live')).to have_text('Dec 16')
+        expect(draw('full', metric: 'Body Battery', data_freshness: 'live')).to have_text('Dec 16')
+      end
+    end
+
+    context 'when today has not synced yet' do
+      let(:mocks) do
+        mocks_with_today(sleep: { sleepScores: { 'overall' => {} } }, hrv: { lastNightAvg: nil },
+                         summary: { stress: {} })
+      end
+
+      it 'falls back to yesterday for every metric, live or not' do
+        %w[fallback live].each do |mode|
+          METRICS.each do |metric|
+            screen = draw('full', metric:, data_freshness: mode)
+            expect(screen).to have_text('Dec 15').and(have_no_text('Dec 16'))
+          end
+        end
+      end
+    end
+  end
+
   # The X in portrait is the tightest screen for numbers: values must stay on one line and whole.
   describe 'on the X in portrait, with a long stress duration' do
     let(:mocks) do
