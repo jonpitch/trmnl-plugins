@@ -1,5 +1,5 @@
 {% comment %}
-  INTERVALS.ICU: QUADRANT (today and tomorrow, type and name only)
+  INTERVALS.ICU: QUADRANT (yesterday, today and tomorrow, type and name only)
   Needs shared.html. Shows the calendar when `display` is "calendar" and the fitness screen when it is "fitness".
 {% endcomment %}
 {% if display_mode == "calendar" %}
@@ -10,7 +10,7 @@
 {{ title_bar }}
 
 <script type="text/javascript">
-  renderCalendar({ mode: "list", sky: false });
+  renderCalendar({ sky: false, weather: window.matchMedia("(min-width: 1000px)").matches });
 </script>
 {% elsif display_mode == "fitness" %}
 {% comment %}

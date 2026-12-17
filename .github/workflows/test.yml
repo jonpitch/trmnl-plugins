@@ -25,4 +25,5 @@ jobs:
         run: >
           echo "::error title=${{ matrix.plugin }} tests failed::A failing screen test means a screen no longer
           matches its snapshot in ${{ matrix.plugin }}/tests/snapshots. If the change is intended, run
-          'trmnlp test -d ${{ matrix.plugin }} --update', review the images and commit them."
+          'DOCKER_DEFAULT_PLATFORM=linux/amd64 trmnlp test -d ${{ matrix.plugin }} --update', review the images and commit them.
+          CI runs on x86, so snapshots made on an arm machine without that setting can differ."

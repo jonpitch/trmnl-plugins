@@ -29,7 +29,7 @@
   .hh-facts .mx-fact { gap: 6px; }
   .hh-facts .mx-fact--wide { grid-column: 1 / -1; }
   .hh-wide   { display: none; }
-  .screen--portrait .hh-facts .gi { display: none; }   /* 480px wide: the icons would squeeze the values and labels */
+  @media (max-width: 999px) { .screen--portrait .hh-facts .gi { display: none; } }   /* OG portrait is 480px wide: the icons would squeeze the values and labels */
 
   /* large screens (X): more room, so use it. Larger metrics, plus the time-range row. */
   @media (min-width: 1000px) {
@@ -39,9 +39,22 @@
     .hh-facts .gi { width: 30px; height: 30px; }
     .hh-facts .mx-fact { gap: 10px; }
   }
+
+  /* X in portrait, three rows: hero and stages (same height), the facts spread across the middle, the chart below */
+  @media (min-width: 1000px) {
+    .screen--portrait .layout.hh-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 28px; align-items: stretch; align-content: stretch; }
+    .screen--portrait .hh-layout .hh-left { display: contents; overflow: visible; }
+    .screen--portrait .hh-top   { grid-area: 1 / 1; gap: 24px; }
+    .screen--portrait .hh-hero  { flex: 1 1 0; }
+    .screen--portrait .hh-stages { flex: 1 1 0; }
+    .screen--portrait .hh-stage-grid { flex: 1 1 auto; grid-template-rows: 1fr 1fr; }
+    .screen--portrait .hh-facts { grid-area: 2 / 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 24px; }
+    .screen--portrait .hh-right { grid-area: 3 / 1; }
+    .screen--portrait .hh-wide  { display: none; }   /* Sleep: the asleep-awake row costs the chart too much height */
+  }
 </style>
 
-<div class="layout layout--row layout--stretch" style="gap: 16px;">
+<div class="layout layout--row layout--stretch hh-layout" style="gap: 16px;">
 
   <div class="hh-col hh-left" id="hh-left">
 
@@ -51,7 +64,7 @@
         <div class="item">
         <div class="meta"></div>
         <div class="content">
-          <span class="value value--large portrait:value--base value--tnums">{{ hero_value }}</span>
+          <span class="value value--large portrait:value--base lg:portrait:value--xlarge value--tnums">{{ hero_value }}</span>
           <span class="label">{{ hero_label }}</span>
         </div>
       </div>
@@ -77,8 +90,8 @@
       <div class="mx-fact mx-fact--wide hh-wide">
         <span class="gi {{ fact_icons[0] }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--xxsmall lg:landscape:value--small value--tnums">{{ fact_values[0] }}</span>
-          <span class="label label--small">{{ fact_labels[0] }}</span>
+          <span class="value value--xxsmall lg:landscape:value--small lg:portrait:value--small value--tnums">{{ fact_values[0] }}</span>
+          <span class="label label--small lg:portrait:label--base">{{ fact_labels[0] }}</span>
         </div>
       </div>
       {% endif %}
@@ -87,8 +100,8 @@
       <div class="mx-fact hh-fact">
         <span class="gi {{ icon }}"></span>
         <div class="mx-fact-text">
-          <span class="value value--xxsmall lg:landscape:value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
-          <span class="label label--small">{{ fact_labels[forloop.index0] }}</span>
+          <span class="value value--xxsmall lg:landscape:value--small lg:portrait:value--small value--tnums">{{ fact_values[forloop.index0] }}</span>
+          <span class="label label--small lg:portrait:label--base">{{ fact_labels[forloop.index0] }}</span>
         </div>
       </div>
       {% endfor %}

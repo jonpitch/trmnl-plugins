@@ -1,5 +1,5 @@
 {% comment %}
-  INTERVALS.ICU: HALF VERTICAL (seven day rows)
+  INTERVALS.ICU: HALF VERTICAL (yesterday, today and tomorrow in narrow columns)
   Needs shared.html. Shows the calendar when `display` is "calendar" and the fitness screen when it is "fitness".
 {% endcomment %}
 {% if display_mode == "calendar" %}
@@ -10,7 +10,7 @@
 {{ title_bar }}
 
 <script type="text/javascript">
-  renderCalendar({ mode: "rows", sky: true });
+  renderCalendar({ sky: true, weather: true });
 </script>
 {% elsif display_mode == "fitness" %}
 {% comment %}

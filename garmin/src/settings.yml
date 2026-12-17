@@ -43,6 +43,14 @@ custom_fields:
   - 7 days
   - 4 weeks
   default: 7_days
+- keyname: data_freshness
+  field_type: select
+  name: Data Freshness
+  description: Fallback shows sleep and HRV once synced, and the last complete day for everything else. Live shows today so far.
+  options:
+  - fallback
+  - live
+  default: fallback
 - keyname: quadrant
   field_type: select
   name: Quadrant Display
@@ -53,6 +61,6 @@ custom_fields:
   - Stages
   - Graph
   default: graph
-name: Garmin Metric Trends
-description: Garmin metric 7-day or 4-week trend
+name: Garmin Recovery
+description: Recovery trends from your Garmin
 refresh_interval: 1440
