@@ -62,5 +62,5 @@ custom_fields:
   - Graph
   default: graph
 name: Garmin Recovery
-description: Your latest sleep, HRV, stress or body battery, with its 7-day or 4-week trend
+description: Recovery trends from your Garmin
 refresh_interval: 1440
