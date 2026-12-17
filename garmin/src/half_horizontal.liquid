@@ -42,7 +42,7 @@
 
   /* X in portrait, three rows: hero and stages (same height), the facts spread across the middle, the chart below */
   @media (min-width: 1000px) {
-    .screen--portrait .layout.hh-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 28px; align-items: stretch; align-content: stretch; }
+    .screen--portrait .layout.hh-layout { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 16px; align-items: stretch; align-content: stretch; }
     .screen--portrait .hh-layout .hh-left { display: contents; overflow: visible; }
     .screen--portrait .hh-top   { grid-area: 1 / 1; gap: 24px; }
     .screen--portrait .hh-hero  { flex: 1 1 0; }
@@ -54,7 +54,7 @@
   }
 </style>
 
-<div class="layout layout--row layout--stretch hh-layout" style="gap: 16px;">
+<div class="layout layout--row layout--stretch hh-layout gap--medium">
 
   <div class="hh-col hh-left" id="hh-left">
 

@@ -26,7 +26,7 @@
 {% comment %} ---- error state: the serverless code returns `api_error` when a request fails ---- {% endcomment %}
 {% assign api_failed = false %}
 {% if api_error %}{% assign api_failed = true %}{% endif %}
-{% capture api_error_html %}<div class="layout" style="display: flex; align-items: center; justify-content: center; text-align: center;"><span class="value">an API request failed</span></div>{% endcapture %}
+{% capture api_error_html %}<div class="layout layout--center text--center"><span class="value">an API request failed</span></div>{% endcapture %}
 
 {% comment %} ---- quadrant: which part to show (hero | stats | stages | graph). ---- {% endcomment %}
 {% assign quadrant_view = trmnl.plugin_settings.custom_fields_values.quadrant | default: "hero" %}
@@ -386,7 +386,8 @@
       TRMNLCharts.watch(el, function () {
         var px = function (v) { return TRMNLPaint.px(v, { el: el }); };
         var node = document.getElementById(el);
-        var height = fill && node && node.clientHeight > 60 ? node.clientHeight : px(o.height || 180);
+        var measured = fill && node && node.clientHeight > 60;
+        var height = measured ? node.clientHeight : px(o.height || 180);
         var labelStyle = TRMNLCharts.textStyle("chart-label", { el: el });
 
         // label the most recent point
@@ -429,7 +430,7 @@
         }
 
         return Highcharts.chart(el, TRMNLCharts.merge(TRMNLCharts.options({ el: el }), {
-          chart: { type: "spline", height: height, spacing: px(o.spacing || [8, 10, 4, 10]) },
+          chart: { type: "spline", height: measured ? null : height, spacing: px(o.spacing || [8, 10, 4, 10]) },
           legend: { enabled: false },
           plotOptions: {
             series: { animation: false, enableMouseTracking: false },
