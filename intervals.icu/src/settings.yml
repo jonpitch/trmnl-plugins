@@ -6,7 +6,7 @@ static_data: ''
 polling_verb: get
 framework_version: 3.4.7
 serverless_language: node
-refresh_interval_floor: ''
+refresh_interval_floor: '360'
 polling_url: "{% assign now_local = \"now\" | date: \"%s\" | plus: trmnl.user.utc_offset %}\r\n{% assign yesterday = now_local | minus: 86400 | date: \"%Y-%m-%d\" %}\r\n{% assign tomorrow = now_local | plus: 86400 | date: \"%Y-%m-%d\" %}\r\nhttps://intervals.icu/api/v1/athlete/{{ intervals_athlete_id}}/eventsjson?oldest={{ yesterday }}&newest={{ tomorrow }}&category=WORKOUT&fields=id%2Cstart_date_local%2Ctype%2Cname%2Cworkout_doc%2Cmoving_time\r\nhttps://intervals.icu/api/v1/athlete/{{ intervals_athlete_id }}/activities?oldest={{ yesterday }}&newest={{ tomorrow }}&fields=type%2Cname%2Celapsed_time%2Cstart_date_local%2Cskyline_chart_bytes%2Cpaired_event_id\r\nhttps://intervals.icu/api/v1/athlete/{{ intervals_athlete_id}}/wellness?oldest={{ 'now' | date: \"%s\" | minus: 3628800 | l_date: '%Y-%m-%d' }}&newest={{ 'now' | l_date: '%Y-%m-%d' }}&fields=id%2Cctl%2Catl"
 polling_headers: 'Authorization: Basic {{ "API_KEY:" | append: intervals_api_key | base64_encode | url_encode }}'
 polling_body: ''

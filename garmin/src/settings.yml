@@ -6,7 +6,7 @@ static_data: ''
 polling_verb: get
 framework_version: 3.4.7
 serverless_language: node
-refresh_interval_floor: '1440'
+refresh_interval_floor: '360'
 polling_url: ''
 polling_headers: ''
 polling_body: ''
