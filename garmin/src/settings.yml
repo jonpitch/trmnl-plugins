@@ -61,6 +61,6 @@ custom_fields:
   - Stages
   - Graph
   default: graph
-name: Garmin Metric Trends
-description: Garmin metric 7-day or 4-week trend
+name: Garmin Recovery
+description: Your latest sleep, HRV, stress or body battery, with its 7-day or 4-week trend
 refresh_interval: 1440
