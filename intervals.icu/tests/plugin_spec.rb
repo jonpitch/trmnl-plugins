@@ -20,42 +20,74 @@ RSpec.describe 'Intervals.icu' do
 
   describe 'calendar' do
     VIEWS.each do |view|
-      it "draws the week in #{view}" do
+      it "draws the three days in #{view}" do
         expect(draw(view, display: 'calendar')).to match_snapshot("intervals-calendar-#{view}-og")
       end
 
-      it "draws the week in #{view} on the X" do
+      it "draws the three days in #{view} on the X" do
         expect(draw(view, device: 'v2', display: 'calendar')).to match_snapshot("intervals-calendar-#{view}-x")
       end
     end
 
     it 'shows a completed workout once, not also as its planned event' do
       screen = draw('full', display: 'calendar')
-      expect(screen).to have_text('Endurance', count: 1)
       expect(screen).to have_text('Tempo Run', count: 1)
+    end
+
+    it 'shows yesterday, today and tomorrow, and nothing else from the week' do
+      screen = draw('full', display: 'calendar')
+      %w[Yesterday Today Tomorrow].each { |day| expect(screen).to have_text(day) }
+      expect(screen).to have_no_text('Endurance')
+      expect(screen).to have_no_text('Long Ride')
     end
 
     it 'still shows planned workouts that are not done yet' do
       screen = draw('full', display: 'calendar')
+      expect(screen).to have_text('Technique')
       expect(screen).to have_text('Sweet Spot')
-      expect(screen).to have_text('Long Ride')
     end
 
     it 'shows a completed workout that was never planned' do
       expect(draw('full', display: 'calendar')).to have_text('Strength')
     end
 
-    it 'shows the week range in the title bar' do
-      expect(draw('full', display: 'calendar')).to have_text('Dec 14 - Dec 20')
-    end
-
-    context 'with a week that has nothing in it' do
+    context 'with nothing planned or done' do
       let(:mocks) { IntervalsFixtures.mocks(events: { json: [] }, activities: { json: [] }) }
 
-      it 'draws an empty week' do
+      it 'draws three empty days' do
         screen = draw('quadrant', display: 'calendar')
-        expect(screen).to have_text('No activities', count: 2)
+        expect(screen).to have_text('No activities', count: 3)
         expect(screen).to match_snapshot('intervals-calendar-empty-quadrant-og')
+      end
+    end
+  end
+
+  # Weather comes from the forecast endpoint, fetched by transform.js (not polled). The mock has 14 days of
+  # detail; only the days on the calendar may reach the screen. Yesterday has no forecast (they start today).
+  describe 'weather' do
+    it 'shows low and high for today and tomorrow in full' do
+      screen = draw('full', display: 'calendar')
+      expect(screen).to have_text("-2\u00b0 / 3\u00b0")
+      expect(screen).to have_text("-4\u00b0 / 4\u00b0")
+      expect(screen).to have_no_text("2\u00b0 / 8\u00b0")
+    end
+
+    it 'shows it in half_vertical but not in half_horizontal' do
+      expect(draw('half_vertical', display: 'calendar')).to have_text("-2\u00b0 / 3\u00b0")
+      expect(draw('half_horizontal', display: 'calendar')).to have_no_text("-2\u00b0 / 3\u00b0")
+    end
+
+    it 'shows it in the quadrant on the X only' do
+      expect(draw('quadrant', device: 'v2', display: 'calendar')).to have_text("-2\u00b0 / 3\u00b0")
+      expect(draw('quadrant', display: 'calendar')).to have_no_text("-2\u00b0 / 3\u00b0")
+    end
+
+    context 'when the forecast request fails' do
+      let(:mocks) { IntervalsFixtures.mocks(weather: { status: 500, json: {} }) }
+
+      it 'still draws the calendar, without weather' do
+        screen = draw('full', display: 'calendar')
+        expect(screen).to have_text('Tempo Run').and(have_no_text("\u00b0 /"))
       end
     end
   end
